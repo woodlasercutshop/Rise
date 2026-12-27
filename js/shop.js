@@ -65,8 +65,13 @@ function found(q) {
 pages.catalog = () => {
   const q = query(), c = S.cats[q.get('c')], sub = c ? kids(c.parent || c.id) : S.categories.filter(x => !x.parent), a = found(q), colors = [...new Set(S.products.flatMap(p => F(p, 'color').split(', ')).filter(Boolean))].sort();
   const link = id => { const n = new URLSearchParams(q); id ? n.set('c', id) : n.delete('c'); return '#/catalog?' + n; };
+  const all = new URLSearchParams(q); all.delete('c'); const base = found(all);
+  const opt = x => html`<option value="${x.id}" ${raw(x.id === c?.id ? 'selected' : '')}>${F2(x)} (${base.filter(p => inCat(p, x.id)).length})</option>`;
+  // В меню только категории мебели. Другой открытый раздел стоит в меню, пока он открыт.
+  const furn = S.cats.furniture ? kids('furniture') : S.categories.filter(x => !x.parent), menu = c && !furn.includes(c) ? [c, ...furn] : furn;
   const shown = a.slice(0, S.limit || 24), n = ['color', 'min', 'max', 'sale', 'stock'].filter(k => q.get(k)).length;
   return html`<div class="in page"><nav class="crumbs">${c ? html`<a href="${link('')}">${L('Каталог', 'Каталог')}</a>${c.parent ? html`<a href="${link(c.parent)}">${F2(S.cats[c.parent])}</a>` : ''}` : ''}</nav><h1>${c ? F2(c) : q.get('q') ? L('Поиск: {q}', 'Іздеу: {q}', { q: q.get('q') }) : L('Каталог', 'Каталог')}</h1>
+  <label class="cat-pick">${L('Категория мебели', 'Жиһаз санаты')}<select data-c="category"><option value="">${L('Все категории', 'Барлық санаттар')} (${base.length})</option>${menu.map(opt)}</select></label>
   ${sub.length ? html`<div class="chips">${sub.map(x => html`<a href="${link(x.id)}" class="${x.id === c?.id ? 'on' : ''}">${icon(x.icon)}${F2(x)}</a>`)}</div>` : ''}
   <form class="tools" data-f="filter"><details ${raw(n ? 'open' : '')}><summary class="b ghost">${icon('filter')}${L('Фильтр', 'Сүзгі')}${n ? ` (${n})` : ''}</summary><div class="filters">
   <label>${L('Цвет', 'Түсі')}<select name="color"><option value="">${L('Все цвета', 'Барлық түстер')}</option>${colors.map(x => html`<option ${raw(q.get('color') === x ? 'selected' : '')}>${x}</option>`)}</select></label>
@@ -80,6 +85,7 @@ pages.catalog = () => {
 };
 acts.more = () => { S.limit = (S.limit || 24) + 24; render(true); };
 forms.filter = d => { const q = query(), n = new URLSearchParams(); for (const k of ['c', 'q']) if (q.get(k)) n.set(k, q.get(k)); for (const k of ['color', 'min', 'max', 'sale', 'stock', 'sort']) if (d[k]) n.set(k, ['min', 'max'].includes(k) ? d[k].replace(/\D/g, '') : d[k]); go('#/catalog?' + n); };
+acts.category = el => { const n = query(); el.value ? n.set('c', el.value) : n.delete('c'); S.limit = 0; go('#/catalog?' + n); };
 acts.sort = el => el.form.requestSubmit();
 forms.search = d => go('#/catalog' + (d.q.trim() ? '?q=' + encodeURIComponent(d.q.trim()) : ''));
 
