@@ -1,5 +1,5 @@
 // Service Worker: работа без интернета и уведомления при закрытом приложении.
-const V = 'rise-3';
+const V = 'rise-4';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/ui.js', 'js/api.js', 'js/state.js', 'js/shop.js', 'js/icons.js', 'js/holidays.js', 'js/docs.js', 'icons/logo.webp', 'icons/rise-192.png', 'fonts/GolosText-cyrillic.woff2', 'fonts/GolosText-cyrillic-ext.woff2', 'fonts/Montserrat-cyrillic.woff2', 'fonts/Montserrat-cyrillic-ext.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
