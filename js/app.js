@@ -59,7 +59,7 @@ let lastId = store.get('lastn', 0);
 async function poll() {
   regPoll(); if (!session.token) return; const r = await api('poll').catch(() => null); if (!r) return;
   const old = JSON.stringify([S.badges, S.unread]); S.badges = r.badges || {}; S.unread = r.unread;
-  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification('Rise', { body: text, icon: 'icons/icon-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
+  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification('Rise', { body: text, icon: 'icons/rise-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
   if (old !== JSON.stringify([S.badges, S.unread])) { const [p, s] = route(); if (!$('.find input:focus')) shell(p, p === 'cab' ? s : ''); navigator.setAppBadge?.(r.unread).catch(() => {}); }
 }
 addEventListener('rise-poll', poll); addEventListener('rise-logout', () => { toast(L('Войдите снова.', 'Қайта кіріңіз.'), true); go('#/login'); });
@@ -72,11 +72,15 @@ let inst; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ins
 const label = () => { $('#install').innerHTML = html`<span>${L('Установите Rise на телефон.', 'Rise қосымшасын телефонға орнатыңыз.')}</span><button class="b" data-a="install">${L('Установить', 'Орнату')}</button><button class="ib" data-a="noinst" aria-label="${L('Закрыть', 'Жабу')}">${icon('plus')}</button>`.s; };
 acts.install = () => { inst?.prompt(); $('#install').hidden = true; }; acts.noinst = () => { store.set('noinst', 1); $('#install').hidden = true; };
 
+// Заставка: логотип виден не меньше 1,2 секунды при запуске. Обновление страницы не ждёт.
+const splashMin = sessionStorage.getItem('splash') ? 0 : 1200; sessionStorage.setItem('splash', 1);
+const hideSplash = () => setTimeout(() => { const s = $('#splash'); if (!s) return; s.classList.add('off'); setTimeout(() => s.remove(), 350); }, Math.max(0, splashMin - performance.now()));
+
 (async () => {
   setLang(lang); $('#shade').onclick = acts.sideClose;
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
   const c = store.get('catalog'); if (c) { Object.assign(S, { settings: {} }); }
-  try { await loadCatalog(); } catch (e) { console.error(e); $('#main').innerHTML = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Магазин не загружен. Проверьте интернет и файл config.js.', 'Дүкен жүктелмеді. Интернетті және config.js файлын тексеріңіз.')}</p><button class="b" onclick="location.reload()">${L('Повторить', 'Қайталау')}</button></div></div>`.s; return; }
-  await render(); poll(); setInterval(poll, 20000); setInterval(() => { if (!document.hidden && !/^#\/(cab|checkout|custom|login)/.test(location.hash)) loadCatalog().catch(() => {}); }, 300000);
+  try { await loadCatalog(); } catch (e) { console.error(e); $('#main').innerHTML = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Магазин не загружен. Проверьте интернет и файл config.js.', 'Дүкен жүктелмеді. Интернетті және config.js файлын тексеріңіз.')}</p><button class="b" onclick="location.reload()">${L('Повторить', 'Қайталау')}</button></div></div>`.s; hideSplash(); return; }
+  await render(); hideSplash(); poll(); setInterval(poll, 20000); setInterval(() => { if (!document.hidden && !/^#\/(cab|checkout|custom|login)/.test(location.hash)) loadCatalog().catch(() => {}); }, 300000);
   if (!demo && session.token && window.Notification?.permission === 'granted') subscribe().catch(() => {});
 })();

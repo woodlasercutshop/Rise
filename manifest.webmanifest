@@ -2,8 +2,8 @@
   "name": "Rise — магазин мебели", "short_name": "Rise", "description": "Готовая мебель и мебель на заказ. Цены в тенге.",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "lang": "ru", "background_color": "#ffffff", "theme_color": "#d99f63", "categories": ["shopping"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/rise-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icons/rise-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/rise-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [ { "name": "Каталог", "url": "./#/catalog", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }, { "name": "Мои заказы", "url": "./#/orders", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] } ]
+  "shortcuts": [ { "name": "Каталог", "url": "./#/catalog", "icons": [{ "src": "icons/rise-192.png", "sizes": "192x192" }] }, { "name": "Мои заказы", "url": "./#/orders", "icons": [{ "src": "icons/rise-192.png", "sizes": "192x192" }] } ]
 }
