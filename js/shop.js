@@ -26,8 +26,8 @@ const row = (title, link, a) => a.length ? html`<section class="sec"><div class=
 
 // ---------- Баннеры ----------
 const ART = {
-  custom: '<path d="M20 90L90 20l20 20-70 70H20z" fill="#d99f63"/><path d="M34 76l8 8M46 64l12 12M58 52l8 8M70 40l12 12" stroke="#2c3034" stroke-width="4"/><path d="M120 34h60v76h-60z" fill="#43494e"/><path d="M126 40h48v30h-48zM126 76h48v28h-48z" fill="#f4eee6"/>',
-  pay: '<path d="M30 30h110v70H30z" fill="#f4eee6"/><path d="M30 46h110v14H30z" fill="#2c3034"/><path d="M42 76h30v10H42z" fill="#d99f63"/><path d="M124 18h50v92h-50z" fill="#2c3034"/><path d="M129 28h40v66h-40z" fill="#fff"/><path d="M136 60l9 9 17-19" stroke="var(--accent)" stroke-width="7" fill="none"/>',
+  custom: '<path d="M20 90L90 20l20 20-70 70H20z" fill="#35d770"/><path d="M34 76l8 8M46 64l12 12M58 52l8 8M70 40l12 12" stroke="#2c3034" stroke-width="4"/><path d="M120 34h60v76h-60z" fill="#396650"/><path d="M126 40h48v30h-48zM126 76h48v28h-48z" fill="#f4eee6"/>',
+  pay: '<path d="M30 30h110v70H30z" fill="#f4eee6"/><path d="M30 46h110v14H30z" fill="#2c3034"/><path d="M42 76h30v10H42z" fill="#35d770"/><path d="M124 18h50v92h-50z" fill="#2c3034"/><path d="M129 28h40v66h-40z" fill="#fff"/><path d="M136 60l9 9 17-19" stroke="var(--accent)" stroke-width="7" fill="none"/>',
   gift: '<path d="M50 50h100v62H50z" fill="#a8482f"/><path d="M42 36h116v20H42z" fill="#c25a3d"/><path d="M92 36h16v76H92z" fill="#f4eee6"/><path d="M100 36C80 36 66 26 74 14s26 6 26 22c0-16 18-34 26-22s-6 22-26 22z" fill="none" stroke="#f4eee6" stroke-width="8"/>',
   holiday: '<circle cx="100" cy="62" r="30" fill="#f2c14e"/><g stroke="#f2c14e" stroke-width="7"><path d="M100 10v14M100 100v14M48 62h14M138 62h14M63 25l10 10M127 89l10 10M137 25l-10 10M73 89l-10 10"/></g>'
 };

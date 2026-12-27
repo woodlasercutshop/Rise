@@ -27,7 +27,7 @@ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) 
 const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : d;
 export const onColor = h => lum(h) > .36 ? '#1c1a17' : '#ffffff';
 export function applyTheme(t = {}) {
-  const r = document.documentElement, set = (k, v) => r.style.setProperty(k, v), bg = hex(t.bg, '#ffffff'), ac = hex(t.accent, '#1f49c9'), wood = hex(t.wood, '#d99f63');
+  const r = document.documentElement, set = (k, v) => r.style.setProperty(k, v), bg = hex(t.bg, '#ffffff'), ac = hex(t.accent, '#396650'), wood = hex(t.wood, '#144a31');
   set('--accent', ac); set('--on-accent', onColor(ac)); set('--wood', wood); set('--on-wood', onColor(wood)); set('--ink', hex(t.ink, '#222528')); set('--bg', bg);
   set('--radius', (Number(t.radius) || 0) + 'px'); set('--line-w', (t.border ?? 1) + 'px'); r.style.fontSize = (Number(t.scale) || 100) + '%';
   r.dataset.frame = ['line', 'shadow', 'double', 'ornament'].includes(t.frame) ? t.frame : 'line';
