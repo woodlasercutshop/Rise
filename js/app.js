@@ -1,0 +1,82 @@
+// Запуск приложения: шапка, меню, страницы, уведомления.
+import { L, html, raw, $, $$, lang, setLang, store, toast, chime, unlockSound, href, money } from './ui.js';
+import { icon } from './icons.js';
+import { api, fn, session, setSession, isStaff, demo } from './api.js';
+import { S, acts, forms, go, render, run, setRenderer, loadCatalog, cart } from './state.js';
+import { pages, miss, shop, query, regPoll } from './shop.js';
+import { garland } from './holidays.js';
+
+let cab = null; const loadCab = async () => cab ||= await import('./cabinet.js');
+const route = () => { const [a = '', b, c] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent); return [a || 'home', b, c]; };
+function shell(page, sub) {
+  document.title = (shop().name || 'Rise') + ' — ' + L('мебель', 'жиһаз'); const st = isStaff(), n = cart.count();
+  $('#top').innerHTML = html`<div class="in bar">${st ? html`<button class="ib side-btn" data-a="side" aria-label="${L('Меню кабинета', 'Кабинет мәзірі')}">${icon('menu')}</button>` : ''}<a class="logo" href="#/">${shop().name || 'Rise'}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти мебель', 'Жиһаз іздеу')}" aria-label="${L('Найти мебель', 'Жиһаз іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${demo ? html`<p class="demo">${L('Демо-режим. Данные хранятся только на этом устройстве.', 'Демо режим. Деректер тек осы құрылғыда сақталады.')}</p>` : ''}${S.offline ? html`<p class="demo">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
+  $('#garland').innerHTML = garland(S.holiday) + '';
+  document.body.classList.toggle('lit', !!$('#garland').firstChild);
+  const nav = st ? [['#/', 'home', L('Магазин', 'Дүкен'), page === 'home'], ['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product'], ['side', 'menu', L('Меню', 'Мәзір')]]
+    : [['#/', 'home', L('Главная', 'Басты бет'), page === 'home'], ['#/catalog', 'grid', L('Каталог', 'Каталог'), page === 'catalog' || page === 'p'], ['#/holiday', 'gift', L('К празднику', 'Мерекеге'), page === 'holiday'], ['#/cart', 'cart', L('Корзина', 'Себет'), page === 'cart' || page === 'checkout', n], ['#/profile', 'user', session.user ? L('Профиль', 'Профиль') : L('Войти', 'Кіру'), ['profile', 'login', 'orders', 'order'].includes(page)]];
+  $('#nav').innerHTML = nav.map(([h, i, t, on, b]) => html`<a ${raw(h === 'side' ? 'href="#" data-a="side"' : `href="${h}"`)} class="${on ? 'on' : ''}">${icon(i)}<span>${t}</span>${b ? html`<b class="badge">${b}</b>` : ''}</a>`.s).join('');
+  document.body.classList.toggle('staff', st);
+  if (st && cab) $('#side').innerHTML = cab.sidebar(page === 'cab' ? (sub === 'product' ? 'products' : sub) : page === 'help' ? 'guide' : '').s;
+}
+let turn = 0, last = '';
+setRenderer(async keep => {
+  const me = ++turn, [page, a, b] = route(), main = $('#main'), y = scrollY; if (last !== location.hash) { S.limit = 24; $$('dialog').forEach(d => d.close()); }
+  if (isStaff()) await loadCab(); shell(page, page === 'cab' ? a : ''); let v;
+  try {
+    if (page === 'cab') { if (!isStaff()) return go('#/login'); const w = cab.cabinet(a || 'orders', b); if (!keep) main.setAttribute('aria-busy', 'true'); v = await w; }
+    else v = await (pages[page] || miss)(a);
+  } catch (e) { console.error(e); v = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Страница не загружена. Проверьте интернет.', 'Бет жүктелмеді. Интернетті тексеріңіз.')}</p><button class="b" data-a="again0">${L('Повторить', 'Қайталау')}</button></div></div>`; }
+  if (me !== turn || !v) return; main.innerHTML = v.s; main.removeAttribute('aria-busy');
+  if (keep || last === location.hash) scrollTo(0, y); else scrollTo(0, 0); last = location.hash; $('[autofocus]', main)?.focus({ preventScroll: true });
+});
+acts.again0 = () => render();
+acts.close = el => el.closest('dialog').close();
+acts.side = () => { $('#side').classList.add('open'); $('#shade').hidden = false; }; acts.sideClose = () => { $('#side').classList.remove('open'); $('#shade').hidden = true; };
+acts.lang = () => { setLang(lang === 'kk' ? 'ru' : 'kk'); if (session.user) api('lang', { lang }).catch(() => {}); render(true); };
+acts.logout = el => run(el, async () => { const s = await sub().catch(() => null); await api('logout', { endpoint: s?.endpoint }).catch(() => {}); setSession(null); S.badges = {}; S.unread = 0; acts.sideClose(); go('#/'); render(); });
+
+document.addEventListener('click', e => { unlockSound(); const el = e.target.closest('[data-a]'); if (!el) return; if (el.getAttribute('href') === '#') e.preventDefault(); acts[el.dataset.a]?.(el); });
+document.addEventListener('change', e => { const a = e.target.dataset.c; if (a) acts[a]?.(e.target); });
+document.addEventListener('input', e => { const a = e.target.dataset.i; if (a) acts[a]?.(e.target); });
+document.addEventListener('submit', e => { const f = e.target; if (!f.dataset.f) return; e.preventDefault(); forms[f.dataset.f]?.(Object.fromEntries(new FormData(f)), f, e.submitter || $('button:not([type=button])', f)); });
+addEventListener('hashchange', () => render());
+
+// ---------- Уведомления ----------
+const sub = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function subscribe() {
+  const reg = await navigator.serviceWorker.ready, key = un64((await fn('vapid')).key); let s = await reg.pushManager.getSubscription();
+  if (s && s.options.applicationServerKey && String(new Uint8Array(s.options.applicationServerKey)) !== String(key)) { await s.unsubscribe(); s = null; }
+  s ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); const j = s.toJSON(); await api('push_save', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+}
+acts.pushOn = el => run(el, async () => {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return toast(/iPhone|iPad/.test(navigator.userAgent) ? L('Сначала добавьте Rise на экран «Домой».', 'Алдымен Rise қосымшасын басты экранға қосыңыз.') : L('Этот браузер не показывает уведомления.', 'Бұл браузер хабарландыру көрсетпейді.'), true);
+  if (await Notification.requestPermission() !== 'granted') return toast(L('Разрешите уведомления в настройках телефона.', 'Телефон баптауларында хабарландыруға рұқсат беріңіз.'), true);
+  if (!demo) await subscribe(); chime(); toast(L('Уведомления включены', 'Хабарландырулар қосылды'));
+});
+let lastId = store.get('lastn', 0);
+async function poll() {
+  regPoll(); if (!session.token) return; const r = await api('poll').catch(() => null); if (!r) return;
+  const old = JSON.stringify([S.badges, S.unread]); S.badges = r.badges || {}; S.unread = r.unread;
+  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification('Rise', { body: text, icon: 'icons/icon-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
+  if (old !== JSON.stringify([S.badges, S.unread])) { const [p, s] = route(); if (!$('.find input:focus')) shell(p, p === 'cab' ? s : ''); navigator.setAppBadge?.(r.unread).catch(() => {}); }
+}
+addEventListener('rise-poll', poll); addEventListener('rise-logout', () => { toast(L('Войдите снова.', 'Қайта кіріңіз.'), true); go('#/login'); });
+addEventListener('rise-login', () => { lastId = 0; poll(); if (!demo && window.Notification?.permission === 'granted') subscribe().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'push') { chime(); poll(); } else if (e.data?.type === 'open') go(href(e.data.link)); });
+
+// ---------- Установка на телефон ----------
+let inst; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; if (!store.get('noinst')) $('#install').hidden = false; label(); });
+const label = () => { $('#install').innerHTML = html`<span>${L('Установите Rise на телефон.', 'Rise қосымшасын телефонға орнатыңыз.')}</span><button class="b" data-a="install">${L('Установить', 'Орнату')}</button><button class="ib" data-a="noinst" aria-label="${L('Закрыть', 'Жабу')}">${icon('plus')}</button>`.s; };
+acts.install = () => { inst?.prompt(); $('#install').hidden = true; }; acts.noinst = () => { store.set('noinst', 1); $('#install').hidden = true; };
+
+(async () => {
+  setLang(lang); $('#shade').onclick = acts.sideClose;
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+  const c = store.get('catalog'); if (c) { Object.assign(S, { settings: {} }); }
+  try { await loadCatalog(); } catch (e) { console.error(e); $('#main').innerHTML = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Магазин не загружен. Проверьте интернет и файл config.js.', 'Дүкен жүктелмеді. Интернетті және config.js файлын тексеріңіз.')}</p><button class="b" onclick="location.reload()">${L('Повторить', 'Қайталау')}</button></div></div>`.s; return; }
+  await render(); poll(); setInterval(poll, 20000); setInterval(() => { if (!document.hidden && !/^#\/(cab|checkout|custom|login)/.test(location.hash)) loadCatalog().catch(() => {}); }, 300000);
+  if (!demo && session.token && window.Notification?.permission === 'granted') subscribe().catch(() => {});
+})();
