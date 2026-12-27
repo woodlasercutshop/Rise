@@ -935,9 +935,16 @@ begin
     return jsonb_build_object('ok', true, 'count', c);
   elsif a = 'clear' then
     if p->>'confirm' is distinct from 'RISE' then return bad; end if;
-    if p->'what' ? 'orders' then delete from rise.orders; get diagnostics n = row_count; c := c || jsonb_build_object('orders', n); end if;
-    if p->'what' ? 'requests' then delete from rise.requests; get diagnostics n = row_count; c := c || jsonb_build_object('requests', n); end if;
+    -- Supabase запрещает для запросов через API удаление без условия WHERE. Поэтому здесь стоит «where true».
+    if p->'what' ? 'orders' then delete from rise.orders where true; get diagnostics n = row_count; c := c || jsonb_build_object('orders', n); end if;
+    if p->'what' ? 'requests' then delete from rise.requests where true; get diagnostics n = row_count; c := c || jsonb_build_object('requests', n); end if;
+    if p->'what' ? 'chats' then delete from rise.chats where true; get diagnostics n = row_count; c := c || jsonb_build_object('chats', n); end if;
     if p->'what' ? 'customers' then delete from rise.users where role = 'customer'; get diagnostics n = row_count; c := c || jsonb_build_object('customers', n); end if;
+    -- Уведомления об удалённых записях содержат имена и телефоны. Они удаляются вместе с записями.
+    delete from rise.notifications q where (p->'what' ? 'orders' and (q.type in ('order', 'payment') or q.link = '#/cab/orders' or q.link like '#/order/%'))
+      or (p->'what' ? 'requests' and (q.type = 'request' or q.link = '#/cab/requests'))
+      or (p->'what' ? 'chats' and (q.type = 'chat' or q.link like '#/cab/chats%'))
+      or (q.link like '#/cab/chats/%' and not exists (select 1 from rise.chats h where q.link = '#/cab/chats/' || h.id));
     return jsonb_build_object('ok', true, 'count', c);
   end if;
   return '{"error":"unknown"}';
