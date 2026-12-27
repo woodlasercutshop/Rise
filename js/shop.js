@@ -3,7 +3,7 @@ import { L, F, html, raw, $, $$, money, date, phoneView, normPhone, src, href, w
 import { icon } from './icons.js';
 import { api, fn, upload, session, setSession, device, demo } from './api.js';
 import { S, acts, forms, go, render, run, cart, fav, cmp, seen, kids, inCat, loadCatalog } from './state.js';
-import { HOLIDAYS, hero } from './holidays.js';
+import { HOLIDAYS, heroArt } from './holidays.js';
 import { docText, md } from './docs.js';
 
 export const shop = () => S.settings.shop || {};
@@ -38,9 +38,9 @@ export const pages = {};
 pages.home = () => {
   const th = S.settings.theme || {}, h = HOLIDAYS[S.holiday], top = S.categories.filter(c => !c.parent), sale = S.products.filter(p => p.percent), hol = S.products.filter(p => p.holiday);
   const hs = lang === 'kk' ? th.hero_kk || th.hero_ru : th.hero_ru || th.hero_kk;
-  return html`<section class="hero" style="${h ? `--wall:${h.wall};--floor:${h.floor};--on-wall:${h.ink}` : ''}"><div class="in"><div class="hero-t">${h ? html`<p class="hi">${h.hi()}</p>` : ''}<h1>${hs || L('Мебель на заказ и готовая мебель', 'Тапсырыспен және дайын жиһаз')}</h1>
+  return html`<section class="hero ${src(th.hero_photo) ? '' : 'd3'}" style="${h ? `--wall:${h.wall};--floor:${h.floor};--on-wall:${h.ink}` : ''}"><div class="in"><div class="hero-t">${h ? html`<p class="hi">${h.hi()}</p>` : ''}<h1>${hs || L('Мебель на заказ и готовая мебель', 'Тапсырыспен және дайын жиһаз')}</h1>
   <p>${L('Выберите товар. Отправьте заказ. Оплатите через Kaspi.', 'Тауарды таңдаңыз. Тапсырыс жіберіңіз. Kaspi арқылы төлеңіз.')}</p><div class="btns"><a class="b" href="#/catalog">${L('Открыть каталог', 'Каталогты ашу')}</a><a class="b light" href="#/custom">${L('Заказать по размерам', 'Өлшем бойынша тапсырыс')}</a></div></div>
-  ${src(th.hero_photo) ? html`<img class="hero-photo" src="${src(th.hero_photo)}" alt="">` : hero(S.holiday)}</div><div class="floor"></div></section>
+  ${src(th.hero_photo) ? html`<img class="hero-photo" src="${src(th.hero_photo)}" alt="">` : ''}</div>${src(th.hero_photo) ? html`<div class="floor"></div>` : heroArt(S.holiday)}</section>
   <div class="in"><section class="sec"><div class="sec-h"><h2>${L('Разделы', 'Бөлімдер')}</h2></div><div class="shelf">${kids('furniture').map(c => html`<a href="#/catalog?c=${c.id}">${icon(c.icon)}<span>${F2(c)}</span></a>`)}</div></section>
   ${banners(S.promos)}
   ${row(L('Скидки', 'Жеңілдіктер'), '#/catalog?sale=1', sale.slice(0, 12))}
@@ -111,7 +111,7 @@ pages.compare = () => { const a = cmp.all().map(i => S.byId[i]).filter(Boolean);
 export const review = r => html`<article class="review">${r.photos.length ? html`<div class="rph">${r.photos.map(u => html`<button data-a="zoom" data-u="${u}" aria-label="${L('Увеличить фото', 'Фотоны үлкейту')}">${pic(u, '')}</button>`)}</div>` : ''}<p>${stars(r.rating)} <b>${r.name}</b> <span class="sub">${date(r.created_at)}</span></p><p class="pre">${r.text}</p>${S.byId[r.product_id] ? html`<a class="sub" href="#/p/${r.product_id}">${F(S.byId[r.product_id], 'title')}</a>` : ''}${r.reply ? html`<p class="reply"><b>${L('Ответ продавца', 'Сатушы жауабы')}:</b> ${r.reply}</p>` : ''}</article>`;
 pages.holiday = () => {
   const h = HOLIDAYS[S.holiday], a = S.products.filter(p => p.holiday), pr = S.promos.filter(b => b.holiday || b.percent);
-  return html`<section class="hero small" style="${h ? `--wall:${h.wall};--floor:${h.floor};--on-wall:${h.ink}` : ''}"><div class="in"><div class="hero-t"><h1>${raw(esc(L('К празднику', 'Мерекеге')).replace(' ', '&nbsp;'))}</h1><p>${h ? h.hi() : L('Подарки и мебель для праздника.', 'Мерекеге арналған сыйлықтар мен жиһаз.')}</p></div>${hero(S.holiday)}</div><div class="floor"></div></section><div class="in">
+  return html`<section class="hero small d3" style="${h ? `--wall:${h.wall};--floor:${h.floor};--on-wall:${h.ink}` : ''}"><div class="in"><div class="hero-t"><h1>${raw(esc(L('К празднику', 'Мерекеге')).replace(' ', '&nbsp;'))}</h1><p>${h ? h.hi() : L('Подарки и мебель для праздника.', 'Мерекеге арналған сыйлықтар мен жиһаз.')}</p></div></div>${heroArt(S.holiday, true)}</section><div class="in">
   ${banners(pr)}<section class="sec"><h2>${L('Товары к празднику', 'Мерекелік тауарлар')}</h2>${a.length ? a.map(p => html`<article class="hcard"><a class="pic" href="#/p/${p.id}">${pic(p.photos[0], F(p, 'title'))}</a><div><h3><a href="#/p/${p.id}">${F(p, 'title')}</a></h3><p class="pre">${F(p, 'holiday') || F(p, 'desc')}</p><dl>${p.specs.slice(0, 5).map(s => html`<dt>${F(s, 'k')}</dt><dd>${F(s, 'v')}</dd>`)}</dl>${price(p)}<div class="btns"><button class="b" data-a="add" data-id="${p.id}">${icon('cart')}${cart.qty(p.id) ? L('В корзине: {n}', 'Себетте: {n}', { n: cart.qty(p.id) }) : L('В корзину', 'Себетке')}</button><a class="b ghost" href="#/p/${p.id}">${L('Подробнее', 'Толығырақ')}</a></div></div></article>`) : html`<p class="sub">${L('Продавец скоро добавит товары.', 'Сатушы жақында тауар қосады.')}</p>`}</section>
   <section class="sec"><div class="sec-h"><h2>${L('Галерея отзывов', 'Пікірлер галереясы')}</h2><button class="b" data-a="reviewNew">${icon('image')}${L('Добавить фото и отзыв', 'Фото мен пікір қосу')}</button></div>${S.reviews.length ? html`<div class="reviews">${S.reviews.map(review)}</div>` : html`<div class="empty">${icon('image')}<p>${L('Отзывов пока нет. Добавьте первый отзыв после покупки.', 'Әзірге пікір жоқ. Сатып алғаннан кейін алғашқы пікірді қосыңыз.')}</p></div>`}</section></div>${foot()}`;
 };
