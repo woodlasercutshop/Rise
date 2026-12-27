@@ -36,7 +36,7 @@ export function applyTheme(t = {}) {
   for (const f of new Set([font(t.font), font(t.head)])) if (!['Golos Text', 'Montserrat'].includes(f)) {
     const id = 'f-' + f.replace(/ /g, ''); if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@400;500;700&display=swap`; document.head.append(l); }
   }
-  const ph = /^(https:\/\/|data:image\/)[^"\\)]+$/.test(t.bg_photo || '') ? t.bg_photo : '';
+  const ph = /^(https:\/\/|data:image\/|images\/)[^"\\)]+$/.test(t.bg_photo || '') ? new URL(t.bg_photo, document.baseURI).href : '';
   document.body.classList.toggle('has-bg', !!ph); set('--bg-photo', ph ? `url("${ph}")` : 'none'); set('--bg-dim', (t.bg_dim ?? 85) + '%');
   S.holiday = current(t); r.dataset.holiday = S.holiday; particles(S.holiday, t.particles !== false);
 }
