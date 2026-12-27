@@ -73,7 +73,12 @@ async function poll() {
 addEventListener('rise-poll', poll); addEventListener('rise-logout', () => { toast(L('Войдите снова.', 'Қайта кіріңіз.'), true); go('#/login'); });
 addEventListener('rise-login', () => { lastId = 0; poll(); if (!demo && window.Notification?.permission === 'granted') subscribe().catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'push') { chime(); poll(); } else if (e.data?.type === 'open') go(href(e.data.link)); });
+// Новая версия приложения. Страница обновляется сразу. Форма с данными и открытое окно откладывают обновление.
+let stale = false;
+const refresh = () => { if (!stale || $('dialog') || /^#\/(checkout|custom|login|cab\/(product|design|shop|docs|texts|db)(\/|\?|$))/.test(location.hash) || $('#main input:focus, #main textarea:focus') || $$('#main input, #main textarea').some(x => x.type !== 'hidden' && x.value !== x.defaultValue)) return; stale = false; location.reload(); };
+addEventListener('hashchange', refresh);
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; refresh(); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); });
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'fresh') { e.ports[0]?.postMessage(1); stale = true; refresh(); } else if (e.data?.type === 'push') { chime(); poll(); } else if (e.data?.type === 'open') go(href(e.data.link)); });
 
 // ---------- Установка на телефон ----------
 let inst; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; if (!store.get('noinst')) $('#install').hidden = false; label(); });
