@@ -6,12 +6,13 @@ import { S, acts, forms, go, render, run, loadCatalog, applyTheme, FONTS } from 
 import { HOLIDAYS } from './holidays.js';
 import { DOCS } from './docs.js';
 import { chatList, chatThread } from './chat.js';
+import { kaspiView } from './kaspi.js';
 import { STATUS, STAGE, orderLines, review, pushBox, passBox, query, F2, shop } from './shop.js';
 
 let A = null;
 const admin = async force => (A = (!A || force) ? await api('admin') : A);
 const fresh = async () => { await Promise.all([admin(true), loadCatalog()]); render(true); };
-export const TABS = () => [['orders', 'order', L('Заказы', 'Тапсырыстар')], ['requests', 'request', L('Заявки', 'Өтінімдер')], ['chats', 'chat', L('Чаты', 'Чаттар')], ['products', 'box', L('Товары', 'Тауарлар')], ['categories', 'grid', L('Разделы', 'Бөлімдер')], ['promos', 'megaphone', L('Акции и реклама', 'Акция және жарнама')], ['reviews', 'star', L('Отзывы', 'Пікірлер')], ['customers', 'users', L('Покупатели', 'Сатып алушылар')], ['stats', 'chart', L('Статистика', 'Статистика')], ['shop', 'card', L('Магазин и оплата', 'Дүкен және төлем')], ['db', 'db', L('База данных', 'Дерекқор')], ['security', 'lock', L('Безопасность', 'Қауіпсіздік')],
+export const TABS = () => [['orders', 'order', L('Заказы', 'Тапсырыстар')], ['requests', 'request', L('Заявки', 'Өтінімдер')], ['chats', 'chat', L('Чаты', 'Чаттар')], ['products', 'box', L('Товары', 'Тауарлар')], ['kaspi', 'card', L('Цены Kaspi', 'Kaspi бағалары')], ['categories', 'grid', L('Разделы', 'Бөлімдер')], ['promos', 'megaphone', L('Акции и реклама', 'Акция және жарнама')], ['reviews', 'star', L('Отзывы', 'Пікірлер')], ['customers', 'users', L('Покупатели', 'Сатып алушылар')], ['stats', 'chart', L('Статистика', 'Статистика')], ['shop', 'card', L('Магазин и оплата', 'Дүкен және төлем')], ['db', 'db', L('База данных', 'Дерекқор')], ['security', 'lock', L('Безопасность', 'Қауіпсіздік')],
   ...(isDev() ? [['design', 'brush', L('Оформление', 'Безендіру')], ['texts', 'text', L('Тексты', 'Мәтіндер')], ['docs', 'doc', L('Документы', 'Құжаттар')]] : []), ['guide', 'help', L('Инструкция', 'Нұсқаулық')]];
 export const sidebar = (cur, pages) => html`<div class="side-h"><b>${session.user.role === 'developer' ? L('Кабинет разработчика', 'Әзірлеуші кабинеті') : L('Кабинет продавца', 'Сатушы кабинеті')}</b><span class="sub">${phoneView(session.user.phone)}</span></div><nav>${TABS().map(([k, i, t]) => html`<a href="#/${k === 'guide' ? 'help/seller' : 'cab/' + k}" class="${k === cur ? 'on' : ''}" data-a="sideClose">${icon(i)}<span>${t}</span>${S.badges[k] ? html`<b class="badge">${S.badges[k]}</b>` : ''}</a>`)}</nav><div class="side-h"><b>${L('Страницы магазина', 'Дүкен беттері')}</b></div><nav>${pages}</nav><button data-a="logout">${icon('exit')}<span>${L('Выйти', 'Шығу')}</span></button>`;
 const tabs = (base, cur, list) => html`<div class="chips">${list.map(([k, t, n]) => html`<a class="${k === cur ? 'on' : ''}" href="#/cab/${base}?t=${k}">${t}${n === undefined ? '' : ` (${n})`}</a>`)}</div>`;
@@ -151,6 +152,7 @@ const qrLink = async f => { const i = $('[name=kaspi_link]'); i.value = ''; if (
 acts.linkTry = () => { const u = kaspiLink($('[name=kaspi_link]').value.trim()); u ? window.open(u, '_blank', 'noopener') : toast(L('Загрузите QR-код Kaspi.', 'Kaspi QR-кодын жүктеңіз.'), 1); };
 forms.shop = (d, f, b) => run(b, async () => { await pendingTr(); d = read(f); for (const k of ['kaspi_phone', 'whatsapp']) { d[k] = digits(d[k]).replace(/^8/, '7'); if (!/^7\d{10}$/.test(d[k])) throw 'phone'; } d.kaspi_link = d.kaspi_link.trim(); if (d.kaspi_link && !kaspiLink(d.kaspi_link)) throw 'kaspi_link'; await api('setting_save', { key: 'shop', value: { ...A.settings.shop, ...d, qr: E.qr } }); await fresh(); toast(L('Сохранено', 'Сақталды')); });
 // ---------- Чаты и ответы бота ----------
+V.kaspi = kaspiView;
 V.chats = id => id ? chatThread(id) : chatList();
 acts.chatDel = async el => { if (await ask(L('Удаление чата', 'Чатты өшіру'), L('Сообщения будут удалены навсегда у вас и у покупателя.', 'Хабарламалар сізде және сатып алушыда біржола өшіріледі.'), L('Удалить', 'Өшіру'), true)) run(el, async () => { await api('chat_delete', { id: el.dataset.id }); go('#/cab/chats'); }); };
 const bot = () => ({ on: true, ...A.settings.bot, items: A.settings.bot?.items || [] });

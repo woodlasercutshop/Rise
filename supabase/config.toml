@@ -1,2 +1,5 @@
 [functions.rise]
 verify_jwt = false
+
+[functions.rise-kaspi]
+verify_jwt = false

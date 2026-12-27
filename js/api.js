@@ -15,7 +15,7 @@ async function demoDb() {
     const [{ PGlite }, { pgcrypto }, schema, seed] = await Promise.all([import('../demo/pglite/index.js'), import('../demo/pglite/contrib/pgcrypto.js'),
       fetch('supabase/01_schema.sql').then(r => r.text()), fetch('supabase/02_seed.sql').then(r => r.text())]);
     let d; try { d = await PGlite.create({ dataDir: 'idb://rise-demo', relaxedDurability: true, extensions: { pgcrypto } }); } catch { d = await PGlite.create({ extensions: { pgcrypto } }); }
-    if (!(await d.query(`select to_regclass('rise.chats') r`)).rows[0].r) {
+    if (!(await d.query(`select to_regclass('rise.kaspi') r`)).rows[0].r) {
       await d.exec(schema); await d.exec(seed);
       await d.exec(`select rise.set_password('77474331454', 'demo-rise-1'), rise.set_password('77081241853', 'demo-rise-2')`);
     }
@@ -41,4 +41,5 @@ export async function fn(action, p = {}) {
   let q; try { q = await fetch(base + '/functions/v1/rise', { method: 'POST', headers: { apikey: C.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, token: session.token, ...p }) }); } catch { throw 'net'; }
   const r = await q.json().catch(() => ({ error: 'server' })); if (r.error) throw r.error; if (!q.ok) throw 'server'; return r;
 }
+export const feedUrl = token => demo ? '' : `${base}/functions/v1/rise-kaspi/${token}.xml`;
 export const upload = (s, priv) => fn('upload', { type: s.type, data: s.data, private: !!priv }).then(r => r.url);

@@ -142,6 +142,15 @@ create table if not exists rise.messages (
 );
 create index if not exists messages_chat on rise.messages(chat_id, id);
 
+-- Прайс-лист для Магазина на Kaspi.kz. Список товаров приходит из файла Excel, который продавец скачал в кабинете Kaspi.
+create table if not exists rise.kaspi (
+  sku text primary key check (length(sku) between 1 and 64),
+  model text not null, brand text not null default '',
+  price bigint not null check (price > 0), min_price bigint check (min_price > 0), rival bigint check (rival > 0),
+  stores jsonb not null default '{}', preorder int check (preorder between 1 and 30),
+  sort int not null default 0, updated_at timestamptz not null default now()
+);
+
 -- Row Level Security включён на всех таблицах. Правил доступа нет, поэтому прямой доступ закрыт.
 do $$ declare r record; begin
   for r in select tablename from pg_tables where schemaname = 'rise' loop
@@ -528,6 +537,64 @@ begin
   return n;
 end $$;
 
+-- ---------- Прайс-лист Kaspi ----------
+-- Предложение цены: на шаг ниже цены конкурента, но не ниже минимальной цены. Цены конкурентов вводит продавец.
+create or replace function rise.kaspi_offer(k rise.kaspi, p_step bigint) returns bigint language sql immutable as $$
+  select case when k.min_price is not null and k.rival is not null then greatest(k.min_price, k.rival - p_step) end $$;
+
+create or replace function rise.kaspi_api(a text, p jsonb) returns jsonb language plpgsql volatile as $$
+declare s jsonb; e jsonb; k rise.kaspi; n int; bad constant jsonb := '{"error":"bad"}'; num constant text := '^[1-9][0-9]{0,11}$';
+begin
+  insert into rise.settings(key, value, public) values ('kaspi', jsonb_build_object('token', rise.rnd(), 'on', false, 'company', '', 'merchant', '', 'step', 1), false)
+    on conflict (key) do nothing;
+  select value into s from rise.settings where key = 'kaspi' for update;
+
+  if a = 'kaspi_list' then
+    return jsonb_build_object('settings', s, 'items', (select coalesce(jsonb_agg(to_jsonb(q) || jsonb_build_object('offer', rise.kaspi_offer(q, (s->>'step')::bigint),
+      'product', (select x.id from rise.products x where x.sku = q.sku limit 1), 'shop_price', (select x.price from rise.products x where x.sku = q.sku limit 1)) order by q.sort, q.sku), '[]') from rise.kaspi q));
+
+  elsif a = 'kaspi_import' then
+    if jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') not between 1 and 10000 then return bad; end if;
+    if exists (select 1 from jsonb_array_elements(p->'items') i where coalesce(i->>'sku', '') = '' or coalesce(i->>'model', '') = '' or coalesce(i->>'price', '') !~ num
+        or jsonb_typeof(i->'stores') is distinct from 'object') then return bad; end if;
+    -- Новый файл заменяет список. Минимальная цена и цена конкурента сохраняются.
+    delete from rise.kaspi q where not exists (select 1 from jsonb_array_elements(p->'items') i where i->>'sku' = q.sku);
+    insert into rise.kaspi(sku, model, brand, price, stores, preorder, sort)
+      select i->>'sku', i->>'model', coalesce(i->>'brand', ''), (i->>'price')::bigint, i->'stores', nullif(i->>'preorder', '')::int, o::int
+        from jsonb_array_elements(p->'items') with ordinality x(i, o)
+      on conflict (sku) do update set model = excluded.model, brand = excluded.brand, price = excluded.price, stores = excluded.stores,
+        preorder = excluded.preorder, sort = excluded.sort, updated_at = now();
+    update rise.settings set value = value || jsonb_build_object('imported_at', now(), 'changed_at', now()) where key = 'kaspi';
+    return '{"ok":true}';
+
+  elsif a = 'kaspi_save' then
+    if coalesce(p->>'price', '') !~ num or coalesce(nullif(p->>'min_price', ''), '1') !~ num or coalesce(nullif(p->>'rival', ''), '1') !~ num then return '{"error":"price"}'; end if;
+    if (p->>'price')::bigint < nullif(p->>'min_price', '')::bigint then return '{"error":"kaspi_min"}'; end if;
+    select * into k from rise.kaspi where sku = p->>'sku';
+    if k.sku is null then return bad; end if;
+    update rise.kaspi set price = (p->>'price')::bigint, min_price = nullif(p->>'min_price', '')::bigint, rival = nullif(p->>'rival', '')::bigint, updated_at = now() where sku = k.sku;
+    if k.price <> (p->>'price')::bigint then update rise.settings set value = value || jsonb_build_object('changed_at', now()) where key = 'kaspi'; end if;
+    return '{"ok":true}';
+
+  elsif a = 'kaspi_accept' then
+    -- Клиент присылает цены, которые видел продавец. Сервер меняет только совпавшие предложения.
+    if jsonb_typeof(p->'items') is distinct from 'array' then return bad; end if;
+    update rise.kaspi q set price = rise.kaspi_offer(q, (s->>'step')::bigint), updated_at = now() from jsonb_array_elements(p->'items') i
+      where i->>'sku' = q.sku and i->>'price' = rise.kaspi_offer(q, (s->>'step')::bigint)::text and q.price <> rise.kaspi_offer(q, (s->>'step')::bigint);
+    get diagnostics n = row_count;
+    if n > 0 then update rise.settings set value = value || jsonb_build_object('changed_at', now()) where key = 'kaspi'; end if;
+    return jsonb_build_object('ok', true, 'count', n);
+
+  elsif a = 'kaspi_set' then
+    e := jsonb_build_object('company', left(trim(coalesce(p->>'company', '')), 200), 'merchant', left(trim(coalesce(p->>'merchant', '')), 60), 'on', coalesce((p->>'on')::boolean, false));
+    if coalesce(p->>'step', '') !~ '^[1-9][0-9]{0,5}$' then return bad; end if;
+    if (e->>'on')::boolean and (e->>'company' = '' or e->>'merchant' = '' or not exists (select 1 from rise.kaspi)) then return '{"error":"kaspi_set"}'; end if;
+    update rise.settings set value = s || e || jsonb_build_object('step', (p->>'step')::int, 'changed_at', now()) where key = 'kaspi';
+    return '{"ok":true}';
+  end if;
+  return '{"error":"unknown"}';
+end $$;
+
 -- ---------- Главная функция ----------
 -- a = действие, t = ключ сеанса, p = данные. Функция сама проверяет права.
 create or replace function public.api(a text, t text default null, p jsonb default '{}') returns jsonb
@@ -730,6 +797,8 @@ begin
 
   -- ===== Только продавец и разработчик =====
   if not staff then return deny; end if;
+
+  if a like 'kaspi%' then return rise.kaspi_api(a, p); end if;
 
   if a = 'admin' then
     return jsonb_build_object(
@@ -971,6 +1040,10 @@ begin
       from w join rise.users u on u.id = w.user_id join rise.push_subs s on s.user_id = w.user_id where w.created_at > now() - interval '1 day';
     return v;
   elsif a = 'drop_sub' then delete from rise.push_subs where endpoint = p->>'endpoint'; return '{}';
+  elsif a = 'kaspi_feed' then
+    return (select jsonb_build_object('company', s.value->>'company', 'merchant', s.value->>'merchant', 'date', s.value->>'changed_at', 'items',
+        (select coalesce(jsonb_agg(jsonb_build_object('sku', k.sku, 'model', k.model, 'brand', k.brand, 'price', k.price, 'stores', k.stores, 'preorder', k.preorder) order by k.sort, k.sku), '[]') from rise.kaspi k))
+      from rise.settings s where s.key = 'kaspi' and (s.value->>'on')::boolean and s.value->>'token' = p->>'token');
   elsif a = 'can_read' then
     return to_jsonb(exists (select 1 from rise.users where id = (p->>'user')::uuid and (role <> 'customer' or p->>'path' like id || '/%')));
   end if;
