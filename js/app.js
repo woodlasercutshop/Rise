@@ -2,7 +2,7 @@
 import { L, html, raw, $, $$, lang, setLang, store, toast, chime, unlockSound, href, money } from './ui.js';
 import { icon } from './icons.js';
 import { api, fn, session, setSession, isStaff, demo } from './api.js';
-import { S, acts, forms, go, render, run, setRenderer, loadCatalog, cart } from './state.js';
+import { S, acts, forms, go, render, run, setRenderer, loadCatalog, cart, cmp } from './state.js';
 import { pages, miss, shop, query, regPoll } from './shop.js';
 import { garland } from './holidays.js';
 
@@ -10,10 +10,10 @@ let cab = null; const loadCab = async () => cab ||= await import('./cabinet.js')
 const route = () => { const [a = '', b, c] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent); return [a || 'home', b, c]; };
 // Страницы магазина: нижнее меню и боковое меню берут один список.
 const PAGES = page => [['#/', 'home', L('Главная', 'Басты бет'), page === 'home'], ['#/catalog', 'grid', L('Каталог', 'Каталог'), page === 'catalog' || page === 'p'], ['#/holiday', 'gift', L('К празднику', 'Мерекеге'), page === 'holiday'], ['#/cart', 'cart', L('Корзина', 'Себет'), page === 'cart' || page === 'checkout', cart.count()],
-  ['#/custom', 'ruler', L('Мебель на заказ', 'Тапсырыс беру'), page === 'custom'], ['#/about', 'info', L('О магазине', 'Дүкен туралы'), page === 'about'], ['#/profile', 'user', session.user ? L('Профиль', 'Профиль') : L('Войти', 'Кіру'), ['profile', 'login', 'orders', 'order'].includes(page)]];
+  ['#/custom', 'ruler', L('Мебель на заказ', 'Тапсырыс беру'), page === 'custom'], ['#/compare', 'scale', L('Сравнение', 'Салыстыру'), page === 'compare', cmp.all().length], ['#/profile', 'user', session.user ? L('Профиль', 'Профиль') : L('Войти', 'Кіру'), ['profile', 'login', 'orders', 'order'].includes(page)]];
 const item = ([h, i, t, on, b], side) => html`<a href="${h}" class="${on ? 'on' : ''}" ${raw(on ? 'aria-current="page"' : '')} ${raw(side ? 'data-a="sideClose"' : '')}>${icon(i)}<span>${t}</span>${b ? html`<b class="badge">${b}</b>` : ''}</a>`;
 const menu = (page, side) => PAGES(page).map(x => item(x, side));
-const more = page => [['#/fav', 'heart', L('Избранное', 'Таңдаулы')], ['#/help/client', 'help', L('Инструкция и FAQ', 'Нұсқаулық және FAQ')], ['#/agreement', 'doc', L('Соглашение', 'Келісім')]].map(([h, i, t]) => item([h, i, t, h.split('/')[1] === page], true));
+const more = page => [['#/about', 'info', L('О магазине', 'Дүкен туралы')], ['#/fav', 'heart', L('Избранное', 'Таңдаулы')], ['#/help/client', 'help', L('Инструкция и FAQ', 'Нұсқаулық және FAQ')], ['#/agreement', 'doc', L('Соглашение', 'Келісім')]].map(([h, i, t]) => item([h, i, t, h.split('/')[1] === page], true));
 function shell(page, sub) {
   document.title = (shop().name || 'Rise') + ' — ' + L('мебель', 'жиһаз'); const st = isStaff();
   $('#top').innerHTML = html`<div class="in bar"><button class="ib side-btn" data-a="side" aria-label="${L('Меню', 'Мәзір')}">${icon('menu')}</button><a class="logo" href="#/">${/^rise$/i.test((shop().name || 'Rise').trim()) ? html`<img src="icons/logo-head.webp" width="75" height="48" alt="Rise">` : shop().name}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти мебель', 'Жиһаз іздеу')}" aria-label="${L('Найти мебель', 'Жиһаз іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${demo ? html`<p class="demo">${L('Демо-режим. Данные хранятся только на этом устройстве.', 'Демо режим. Деректер тек осы құрылғыда сақталады.')}</p>` : ''}${S.offline ? html`<p class="demo">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
@@ -23,7 +23,7 @@ function shell(page, sub) {
   const work = [['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product']];
   $('#nav').innerHTML = html`${st ? html`<div class="work">${work.map(x => item(x))}</div>` : ''}<div class="pages">${menu(page)}</div>`.s;
   document.body.classList.toggle('staff', st);
-  $('#side').innerHTML = html`<button class="side-x" data-a="sideClose">${icon('back')}<span>${L('Закрыть меню', 'Мәзірді жабу')}</span></button>${st && cab ? cab.sidebar(page === 'cab' ? (sub === 'product' ? 'products' : sub) : page === 'help' ? 'guide' : '', menu(page, true)) : html`<div class="side-h"><b>${shop().name || 'Rise'}</b></div><nav aria-label="${L('Страницы', 'Беттер')}">${menu(page, true)}</nav>${more(page)}`}`.s;
+  $('#side').innerHTML = html`<button class="side-x" data-a="sideClose">${icon('back')}<span>${L('Закрыть меню', 'Мәзірді жабу')}</span></button>${st && cab ? cab.sidebar(page === 'cab' ? (sub === 'product' ? 'products' : sub) : page === 'help' ? 'guide' : '', [...menu(page, true), more(page)[0]]) : html`<div class="side-h"><b>${shop().name || 'Rise'}</b></div><nav aria-label="${L('Страницы', 'Беттер')}">${menu(page, true)}</nav>${more(page)}`}`.s;
 }
 let turn = 0, last = '';
 setRenderer(async keep => {
