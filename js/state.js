@@ -41,7 +41,7 @@ export function applyTheme(t = {}) {
   S.holiday = current(t); r.dataset.holiday = S.holiday; particles(S.holiday, t.particles !== false);
 }
 export const cart = { all: () => store.get('cart', []), set(id, qty) { let c = cart.all().filter(x => x.id !== id || qty > 0); const e = c.find(x => x.id === id); if (e) e.qty = Math.min(999, qty); else if (qty > 0) c.push({ id, qty }); store.set('cart', c); }, qty: id => cart.all().find(x => x.id === id)?.qty || 0, count: () => cart.all().reduce((n, x) => n + x.qty, 0), clear: () => store.del('cart') };
-export const listOf = k => ({ all: () => store.get(k, []), has: id => store.get(k, []).includes(id), toggle(id, max = 200) { const a = store.get(k, []); const on = !a.includes(id); store.set(k, on ? [id, ...a].slice(0, max) : a.filter(x => x !== id)); return on; } });
+export const listOf = k => ({ all: () => store.get(k, []), has: id => store.get(k, []).includes(id), toggle(id, max = 200) { const a = store.get(k, []); const on = !a.includes(id); store.set(k, on ? [id, ...a].slice(0, max) : a.filter(x => x !== id)); return on; }, clear: () => store.del(k) });
 export const fav = listOf('fav'), cmp = listOf('cmp');
 export const seen = { all: () => store.get('seen', []), add: id => store.set('seen', [id, ...store.get('seen', []).filter(x => x !== id)].slice(0, 12)) };
 export const kids = id => S.categories.filter(c => c.parent === id);
