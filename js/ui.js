@@ -30,6 +30,8 @@ export const date = (d, time) => new Date(d).toLocaleString(lang === 'kk' ? 'kk-
 export const phoneView = p => String(p || '').replace(/^7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 $1 $2 $3 $4');
 export const normPhone = x => { const d = String(x).replace(/\D/g, ''); return /^8\d{10}$/.test(d) ? '7' + d.slice(1) : /^7\d{10}$/.test(d) ? d : /^7\d{9}$/.test(d) ? '7' + d : null; };
 // Разрешены только безопасные адреса фотографий и ссылок.
+// Ссылка на оплату: только адреса Kaspi. Телефон открывает их в приложении Kaspi.
+export const kaspiLink = u => /^https:\/\/(qr\.kaspi\.kz\/|pay\.kaspi\.kz\/pay\/)[\w-]+$/.test(u || '') ? u : '';
 export const src = u => /^(https:\/\/|data:image\/|images\/|icons\/|posters\/)/.test(u || '') || (u || '').startsWith(location.origin + '/') ? u : '';
 export const href = u => /^(https:\/\/|#\/|tel:|mailto:)/.test(u || '') ? u : '#/';
 export const wa = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
@@ -82,7 +84,7 @@ export function save(name, text, type) {
 }
 
 const ERR = () => ({
-  auth: L('Войдите в магазин.', 'Дүкенге кіріңіз.'), denied: L('У вас нет доступа.', 'Сізде рұқсат жоқ.'), phone: L('Проверьте номер телефона.', 'Телефон нөмірін тексеріңіз.'),
+  kaspi_link: L('Проверьте ссылку Kaspi Pay.', 'Kaspi Pay сілтемесін тексеріңіз.'), auth: L('Войдите в магазин.', 'Дүкенге кіріңіз.'), denied: L('У вас нет доступа.', 'Сізде рұқсат жоқ.'), phone: L('Проверьте номер телефона.', 'Телефон нөмірін тексеріңіз.'),
   login: L('Пароль неверный.', 'Құпиясөз қате.'), locked: L('Вход закрыт на 15 минут. Повторите вход позже.', 'Кіру 15 минутқа жабылды. Кейін қайталаңыз.'), blocked: L('Продавец закрыл этот кабинет.', 'Сатушы бұл кабинетті жапты.'),
   name: L('Введите имя.', 'Атыңызды енгізіңіз.'), agree: L('Примите пользовательское соглашение.', 'Пайдаланушы келісімін қабылдаңыз.'), too_many: L('Слишком много запросов. Повторите позже.', 'Сұраныс тым көп. Кейін қайталаңыз.'),
   wait: L('Продавец ещё не подтвердил заявку.', 'Сатушы өтінімді әлі растаған жоқ.'), expired: L('Код устарел. Отправьте новую заявку.', 'Код ескірді. Жаңа өтінім жіберіңіз.'), otp: L('Код неверный.', 'Код қате.'),
