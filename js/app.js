@@ -34,7 +34,7 @@ setRenderer(async keep => {
     else v = await (pages[page] || miss)(a);
   } catch (e) { console.error(e); v = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Страница не загружена. Проверьте интернет.', 'Бет жүктелмеді. Интернетті тексеріңіз.')}</p><button class="b" data-a="again0">${L('Повторить', 'Қайталау')}</button></div></div>`; }
   if (me !== turn || !v) return; main.innerHTML = v.s; main.removeAttribute('aria-busy');
-  if (keep || last === location.hash) scrollTo(0, y); else scrollTo(0, 0); last = location.hash; $('[autofocus]', main)?.focus({ preventScroll: true });
+  if (keep || last === location.hash) scrollTo(0, y); else scrollTo(0, 0); last = location.hash;
 });
 acts.again0 = () => render();
 acts.close = el => el.closest('dialog').close();
