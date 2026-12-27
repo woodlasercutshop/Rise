@@ -1,6 +1,6 @@
 // Service Worker: работа без интернета и уведомления при закрытом приложении.
-const V = 'rise-16';
-const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/ui.js', 'js/api.js', 'js/state.js', 'js/shop.js', 'js/icons.js', 'js/holidays.js', 'js/docs.js', 'icons/logo.webp', 'images/bg/logo-gradient.svg', 'icons/logo-head.webp', 'icons/rise-192.png', 'fonts/GolosText-cyrillic.woff2', 'fonts/GolosText-cyrillic-ext.woff2', 'fonts/Montserrat-cyrillic.woff2', 'fonts/Montserrat-cyrillic-ext.woff2'];
+const V = 'rise-17';
+const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/ui.js', 'js/api.js', 'js/state.js', 'js/shop.js', 'js/chat.js', 'js/icons.js', 'js/holidays.js', 'js/docs.js', 'icons/logo.webp', 'images/bg/logo-gradient.svg', 'icons/logo-head.webp', 'icons/rise-192.png', 'fonts/GolosText-cyrillic.woff2', 'fonts/GolosText-cyrillic-ext.woff2', 'fonts/Montserrat-cyrillic.woff2', 'fonts/Montserrat-cyrillic-ext.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(x => new Request(x, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(x => x !== V); await Promise.all(old.map(x => caches.delete(x))); await self.clients.claim();
@@ -19,7 +19,7 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { /* пустое уведомление */ }
   e.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); list.forEach(c => c.postMessage({ type: 'push', data: d }));
-    await self.registration.showNotification('Rise', { body: d.text || 'Rise', icon: 'icons/rise-192.png', badge: 'icons/rise-badge.png', tag: 'rise-' + (d.id || Date.now()), renotify: true, silent: false, vibrate: [200, 100, 200, 100, 200], requireInteraction: ['order', 'request', 'payment', 'reminder'].includes(d.type), data: { link: d.link || '#/' } });
+    await self.registration.showNotification('Rise', { body: d.text || 'Rise', icon: 'icons/rise-192.png', badge: 'icons/rise-badge.png', tag: 'rise-' + (d.id || Date.now()), renotify: true, silent: false, vibrate: [200, 100, 200, 100, 200], requireInteraction: ['order', 'request', 'payment', 'reminder', 'chat'].includes(d.type), data: { link: d.link || '#/' } });
   })());
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); const link = e.notification.data?.link || '#/'; e.waitUntil((async () => { const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (l[0]) { l[0].postMessage({ type: 'open', link }); return l[0].focus(); } return self.clients.openWindow('./' + link); })()); });

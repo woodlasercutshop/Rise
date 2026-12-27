@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { api, fn, session, setSession, isStaff, demo } from './api.js';
 import { S, acts, forms, go, render, run, setRenderer, loadCatalog, cart, cmp } from './state.js';
 import { pages, miss, shop, query, regPoll } from './shop.js';
+import { guestPoll } from './chat.js';
 import { garland } from './holidays.js';
 
 let cab = null; const loadCab = async () => cab ||= await import('./cabinet.js');
@@ -13,17 +14,19 @@ const PAGES = page => [['#/', 'home', L('Главная', 'Басты бет'), 
   ['#/custom', 'ruler', L('Мебель на заказ', 'Тапсырыс беру'), page === 'custom'], ['#/compare', 'scale', L('Сравнение', 'Салыстыру'), page === 'compare', cmp.all().length], ['#/cart', 'cart', L('Корзина', 'Себет'), page === 'cart' || page === 'checkout', cart.count()], ['#/profile', 'user', session.user ? L('Профиль', 'Профиль') : L('Войти', 'Кіру'), ['profile', 'login', 'orders', 'order'].includes(page)]];
 const item = ([h, i, t, on, b], side) => html`<a href="${h}" class="${on ? 'on' : ''}" ${raw(on ? 'aria-current="page"' : '')} ${raw(side ? 'data-a="sideClose"' : '')}>${icon(i)}<span>${t}</span>${b ? html`<b class="badge">${b}</b>` : ''}</a>`;
 const menu = (page, side) => PAGES(page).map(x => item(x, side));
-const more = page => [['#/about', 'info', L('О магазине', 'Дүкен туралы')], ['#/fav', 'heart', L('Избранное', 'Таңдаулы')], ['#/help/client', 'help', L('Инструкция и FAQ', 'Нұсқаулық және FAQ')], ['#/agreement', 'doc', L('Соглашение', 'Келісім')]].map(([h, i, t]) => item([h, i, t, h.split('/')[1] === page], true));
+const more = page => [...(isStaff() ? [] : [['#/chat', 'chat', L('Чат с продавцом', 'Сатушымен чат')]]), ['#/about', 'info', L('О магазине', 'Дүкен туралы')], ['#/fav', 'heart', L('Избранное', 'Таңдаулы')], ['#/help/client', 'help', L('Инструкция и FAQ', 'Нұсқаулық және FAQ')], ['#/agreement', 'doc', L('Соглашение', 'Келісім')]].map(([h, i, t]) => item([h, i, t, h.split('/')[1] === page], true));
 function shell(page, sub) {
   document.title = (shop().name || 'Rise') + ' — ' + L('мебель', 'жиһаз'); const st = isStaff();
   $('#top').innerHTML = html`<div class="in bar"><button class="ib side-btn" data-a="side" aria-label="${L('Меню', 'Мәзір')}">${icon('menu')}</button><a class="logo" href="#/">${/^rise$/i.test((shop().name || 'Rise').trim()) ? html`<img src="icons/logo-head.webp" width="75" height="48" alt="Rise">` : shop().name}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти мебель', 'Жиһаз іздеу')}" aria-label="${L('Найти мебель', 'Жиһаз іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${demo ? html`<p class="demo">${L('Демо-режим. Данные хранятся только на этом устройстве.', 'Демо режим. Деректер тек осы құрылғыда сақталады.')}</p>` : ''}${S.offline ? html`<p class="demo">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
   $('#garland').innerHTML = garland(S.holiday) + '';
   document.body.classList.toggle('lit', !!$('#garland').firstChild);
   // Нижнее меню: страницы для всех. Над ними строка кабинета для продавца и разработчика.
-  const work = [['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product']];
+  const work = [['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product'], ['#/cab/chats', 'chat', L('Чаты', 'Чаттар'), sub === 'chats' || sub === 'bot', S.badges.chats]];
   $('#nav').innerHTML = html`${st ? html`<div class="work">${work.map(x => item(x))}</div>` : ''}<div class="pages">${menu(page)}</div>`.s;
   document.body.classList.toggle('staff', st);
-  $('#side').innerHTML = html`<button class="side-x" data-a="sideClose">${icon('back')}<span>${L('Закрыть меню', 'Мәзірді жабу')}</span></button>${st && cab ? cab.sidebar(page === 'cab' ? (sub === 'product' ? 'products' : sub) : page === 'help' ? 'guide' : '', [...menu(page, true), more(page)[0]]) : html`<div class="side-h"><b>${shop().name || 'Rise'}</b></div><nav aria-label="${L('Страницы', 'Беттер')}">${menu(page, true)}</nav>${more(page)}`}`.s;
+  // Круглая кнопка чата. На странице товара чат получает этот товар.
+  const n = S.badges.chat || 0, fab = $('#fab'); fab.hidden = st || ['chat', 'checkout', 'custom', 'login'].includes(page); fab.href = page === 'p' ? '#/chat?p=' + encodeURIComponent(route()[1]) : '#/chat'; fab.setAttribute('aria-label', L('Чат с продавцом', 'Сатушымен чат')); fab.innerHTML = html`${icon('chat')}<b class="badge" ${raw(n ? '' : 'hidden')}>${n}</b>`.s;
+  $('#side').innerHTML = html`<button class="side-x" data-a="sideClose">${icon('back')}<span>${L('Закрыть меню', 'Мәзірді жабу')}</span></button>${st && cab ? cab.sidebar(page === 'cab' ? ({ product: 'products', bot: 'chats' }[sub] || sub) : page === 'help' ? 'guide' : '', [...menu(page, true), more(page).find(x => x.s.includes('#/about'))]) : html`<div class="side-h"><b>${shop().name || 'Rise'}</b></div><nav aria-label="${L('Страницы', 'Беттер')}">${menu(page, true)}</nav>${more(page)}`}`.s;
 }
 let turn = 0, last = '';
 setRenderer(async keep => {
@@ -34,7 +37,7 @@ setRenderer(async keep => {
     else v = await (pages[page] || miss)(a);
   } catch (e) { console.error(e); v = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Страница не загружена. Проверьте интернет.', 'Бет жүктелмеді. Интернетті тексеріңіз.')}</p><button class="b" data-a="again0">${L('Повторить', 'Қайталау')}</button></div></div>`; }
   if (me !== turn || !v) return; main.innerHTML = v.s; main.removeAttribute('aria-busy');
-  if (keep || last === location.hash) scrollTo(0, y); else scrollTo(0, 0); last = location.hash;
+  if (keep || last === location.hash) scrollTo(0, y); else scrollTo(0, 0); last = location.hash; dispatchEvent(new Event('rise-view'));
 });
 acts.again0 = () => render();
 acts.close = el => el.closest('dialog').close();
@@ -65,9 +68,9 @@ acts.pushOn = el => run(el, async () => {
 });
 let lastId = store.get('lastn', 0);
 async function poll() {
-  regPoll(); if (!session.token) return; const r = await api('poll').catch(() => null); if (!r) return;
+  regPoll(); guestPoll(); if (!session.token) return; const r = await api('poll').catch(() => null); if (!r) return;
   const old = JSON.stringify([S.badges, S.unread]); S.badges = r.badges || {}; S.unread = r.unread;
-  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification('Rise', { body: text, icon: 'icons/rise-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
+  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification('Rise', { body: text, icon: 'icons/rise-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews|chats$)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
   if (old !== JSON.stringify([S.badges, S.unread])) { const [p, s] = route(); if (!$('.find input:focus')) shell(p, p === 'cab' ? s : ''); navigator.setAppBadge?.(r.unread).catch(() => {}); }
 }
 addEventListener('rise-poll', poll); addEventListener('rise-logout', () => { toast(L('Войдите снова.', 'Қайта кіріңіз.'), true); go('#/login'); });

@@ -228,7 +228,7 @@ export async function importXlsx(file, cur, dev) {
 
   data.settings = {}; count.settings = { add: 0, edit: 0 };
   for (const [n, [g0, k0, v0 = '', ty = 'text']] of (get(SET) || []).slice(1)) {
-    const g = (g0 || '').trim(), k = (k0 || '').trim(); if (!k || !(g === 'shop' || (dev && ['theme', 'texts', 'docs'].includes(g)))) continue;
+    const g = (g0 || '').trim(), k = (k0 || '').trim(); if (!k || !(g === 'shop' || g === 'bot' || (dev && ['theme', 'texts', 'docs'].includes(g)))) continue;
     try {
       const old = cur.settings[g]?.[k]; let v = open(v0);
       if (old !== undefined && flat(v) === flat(typeof old === 'string' ? old : JSON.stringify(old))) continue;

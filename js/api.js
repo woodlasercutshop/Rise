@@ -15,7 +15,7 @@ async function demoDb() {
     const [{ PGlite }, { pgcrypto }, schema, seed] = await Promise.all([import('../demo/pglite/index.js'), import('../demo/pglite/contrib/pgcrypto.js'),
       fetch('supabase/01_schema.sql').then(r => r.text()), fetch('supabase/02_seed.sql').then(r => r.text())]);
     let d; try { d = await PGlite.create({ dataDir: 'idb://rise-demo', relaxedDurability: true, extensions: { pgcrypto } }); } catch { d = await PGlite.create({ extensions: { pgcrypto } }); }
-    if (!(await d.query(`select to_regprocedure('public.svc(text,jsonb)') r`)).rows[0].r) {
+    if (!(await d.query(`select to_regclass('rise.chats') r`)).rows[0].r) {
       await d.exec(schema); await d.exec(seed);
       await d.exec(`select rise.set_password('77474331454', 'demo-rise-1'), rise.set_password('77081241853', 'demo-rise-2')`);
     }
@@ -23,7 +23,7 @@ async function demoDb() {
   })();
 }
 // Изменения данных создают уведомления. Поэтому после них приложение просит сервер отправить уведомления.
-const PUSHES = /^(login|register|order_|review_add|broadcast)/;
+const PUSHES = /^(login|register|order_|review_add|broadcast|chat_(send|call|reply))/;
 export async function api(a, p = {}) {
   let r;
   if (demo) r = (await (await demoDb()).query('select public.api($1, $2, $3::jsonb) r', [a, session.token, JSON.stringify(p)])).rows[0].r;

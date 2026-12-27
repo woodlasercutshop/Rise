@@ -44,6 +44,8 @@ export const cart = { all: () => store.get('cart', []), set(id, qty) { let c = c
 export const listOf = k => ({ all: () => store.get(k, []), has: id => store.get(k, []).includes(id), toggle(id, max = 200) { const a = store.get(k, []); const on = !a.includes(id); store.set(k, on ? [id, ...a].slice(0, max) : a.filter(x => x !== id)); return on; }, clear: () => store.del(k) });
 export const fav = listOf('fav'), cmp = listOf('cmp');
 export const seen = { all: () => store.get('seen', []), add: id => store.set('seen', [id, ...store.get('seen', []).filter(x => x !== id)].slice(0, 12)) };
+// Число новых ответов продавца на круглой кнопке чата.
+export const setBadge = (k, n) => { S.badges = { ...S.badges, [k]: n }; const b = document.querySelector('#fab .badge'); if (b) { b.textContent = n; b.hidden = !n; } };
 export const kids = id => S.categories.filter(c => c.parent === id);
 export const inCat = (p, id) => !id || p.category === id || S.cats[p.category]?.parent === id;
 export { session, isStaff };
