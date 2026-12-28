@@ -6,6 +6,7 @@ from mathutils import Vector
 import os
 HOL, VIEW, PCT, SPP, OUT = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 FONT = os.environ.get('RISE_FONT', 'm.ttf')
+TEX = os.environ.get('RISE_TEX', 'tex')  # картинки для окон, флага и ковров: tools/hero-textures.js
 random.seed(4)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -23,14 +24,24 @@ def mat(name, col, rough=.45, metal=0, emit=0, wood=None, scale=(1, 14, 14)):
         r.color_ramp.elements[0].color = rgb(wood); r.color_ramp.elements[1].color = rgb(col)
         l.new(tc.outputs['Object'], mp.inputs[0]); l.new(mp.outputs[0], no.inputs['Vector']); l.new(no.outputs['Fac'], r.inputs[0]); l.new(r.outputs[0], b.inputs['Base Color'])
     return m
-WALL = {'base': '#e9dcc8', 'newyear': '#17483f', 'nauryz': '#8fc5a4', 'may7': '#4d6b4a', 'may9': '#86241f', 'republic': '#14748a', 'independence': '#0f5f75'}[HOL]
+WALL = {'base': '#e9dcc8', 'newyear': '#17483f', 'nauryz': '#a9d3a0', 'may7': '#47654a', 'may9': '#86241f', 'republic': '#14748a', 'independence': '#164a74'}[HOL]
 M = dict(
     wall=mat('wall', WALL, .9), skirt=mat('skirt', '#f6f1e8', .5),
     graph=mat('graph', '#3a4046', .5), white=mat('white', '#f7f5f1', .35), green=mat('green', '#1f5a43', .32), lime=mat('lime', '#1fc25a', .32),
     oak=mat('oak', '#c98a4e', .45, wood='#a5672f'), oakv=mat('oakv', '#c98a4e', .45, wood='#a5672f', scale=(14, 14, 1)),
     letter=mat('letter', '#fbfaf6', .3), coral=mat('coral', '#e9683f', .45), yellow=mat('yellow', '#f0b93c', .45), blue=mat('blue', '#1f49c9', .4), cream=mat('cream', '#f4eee6', .5),
     globe=mat('globe', '#ffe9bd', .4, emit=.9), brass=mat('brass', '#c99a3f', .25, 1), leaf=mat('leaf', '#2f7440', .5), leaf2=mat('leaf2', '#4b9357', .5), pot=mat('pot', '#c8643f', .7),
-    mirror=mat('mirror', '#dfe9ec', .04, 1), rug=mat('rug', '#d9cdb9' if HOL == 'base' else '#eadfcd', 1), red=mat('red', '#cf352c', .35), gold=mat('gold', '#e8b23a', .25, .9), sun=mat('sun', '#fbd24e', .4), sky=mat('sky', '#22a9c4', .7), fir=mat('fir', '#1f6b41', .75))
+    mirror=mat('mirror', '#dfe9ec', .04, 1), rug=mat('rug', '#d9cdb9' if HOL == 'base' else '#eadfcd', 1), red=mat('red', '#cf352c', .35), gold=mat('gold', '#f3bb3a', .28, .45), sun=mat('sun', '#fbd24e', .4), sky=mat('sky', '#22a9c4', .5), teal=mat('teal', '#0f8fae', .5), pink=mat('pink', '#ffc4d3', .6), pink2=mat('pink2', '#fff0f3', .6), bark=mat('bark', '#6b4630', .8), dough=mat('dough', '#dd9a3f', .55), wax=mat('wax', '#fff3dc', .5), flame=mat('flame', '#ffb84a', .5, emit=6), bulb=mat('bulb', '#ffd98a', .4, emit=3), glass=mat('glass', '#2c3034', .3, .6), fir=mat('fir', '#1f6b41', .75))
+def pic(name, emit=0, rough=.7):  # материал с картинкой
+    m = bpy.data.materials.new(name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.abspath(f'{TEX}/{name}.png'), check_existing=True); b = n['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+    if emit: b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Specular IOR Level'].default_value = .1; l.new(t.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = emit
+    else: l.new(t.outputs[0], b.inputs['Base Color'])
+    return m
+def sheet(w, h, m, f, nx=60, ny=20):  # ткань или картинка: f(u, v) даёт точку
+    vs = [f(i/nx, j/ny) for j in range(ny+1) for i in range(nx+1)]; fs = [(j*(nx+1)+i, j*(nx+1)+i+1, (j+1)*(nx+1)+i+1, (j+1)*(nx+1)+i) for j in range(ny) for i in range(nx)]
+    me = bpy.data.meshes.new('s'); me.from_pydata(vs, [], fs); uv = me.uv_layers.new()
+    for lp in me.loops: k = lp.vertex_index; uv.data[lp.index].uv = ((k % (nx+1))/nx, (k//(nx+1))/ny)
+    o = bpy.data.objects.new('s', me); sc.collection.objects.link(o); return fin(o, m)
 def fin(o, m, bev=0, seg=3):
     o.data.materials.append(M[m] if isinstance(m, str) else m)
     if bev:
@@ -78,6 +89,7 @@ l.new(tc.outputs['Object'], br.inputs['Vector']); l.new(tc.outputs['Object'], mp
 l.new(br.outputs['Color'], mx.inputs[6]); l.new(no.outputs['Fac'], mx.inputs[7]); l.new(mx.outputs[2], n['Principled BSDF'].inputs['Base Color'])
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, -20, 0)); fin(bpy.context.object, fl)
 bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=1, depth=.018, location=(1.95, -1.05, .009)); o = bpy.context.object; o.scale = (1.5, .62, 1); fin(o, 'rug', .006)
+if HOL in ('nauryz', 'republic', 'independence'): sheet(0, 0, pic('rug-'+HOL, rough=1), lambda u, v: (1.95+(u*2-1)*1.49, -1.05+(v*2-1)*.615, .02) if math.hypot(u*2-1, v*2-1) <= 1 else (1.95+(u*2-1)/math.hypot(u*2-1, v*2-1)*1.49, -1.05+(v*2-1)/math.hypot(u*2-1, v*2-1)*.615, .02), 80, 80)
 
 # --- Стеллаж
 sx, sw, sh, sd, t = .5, .82, 1.92, .34, .03; sy = -sd/2-.03
@@ -113,10 +125,10 @@ top = cb+ch
 x = cx-.78
 for w, h, m in ((.055, .27, 'coral'), (.035, .23, 'cream'), (.05, .26, 'lime'), (.035, .22, 'yellow')): box(x, cy, top, w-.003, .19, h, m, .006); x += w
 box(cx-.38, cy-.03, top, .24, .17, .045, 'coral', .014, .15)
-if HOL not in ('nauryz', 'may9'): box(cx+.62, cy, top, .26, .2, .025, 'oak', .006); box(cx+.62, cy, top+.025, .2, .16, .03, 'cream', .006); ball(cx+.62, cy, top+.055+.115, .12, 'globe')
+if HOL in ('base', 'newyear', 'republic'): box(cx+.62, cy, top, .26, .2, .025, 'oak', .006); box(cx+.62, cy, top+.025, .2, .16, .03, 'cream', .006); ball(cx+.62, cy, top+.055+.115, .12, 'globe')
 
 # --- Зеркальный шкаф и табурет
-if HOL in ('base', 'newyear', 'nauryz'):
+if HOL == 'base':
     mx0 = cx+.02; box(mx0, -.075, 1.2, .98, .15, .6, 'white', .01); box(mx0-.17, -.153, 1.235, .58, .008, .53, 'mirror', .002)
     box(mx0+.305, -.151, 1.235, .3, .006, .53, 'graph', 0)
     for z in (1.235, 1.41, 1.585): box(mx0+.305, -.158, z, .3, .02, .015, 'white', .002)
@@ -126,6 +138,39 @@ def stool(x, y, r):
     for o in k: o.parent = e
     e.location = (x, y, 0); e.rotation_euler = (0, 0, r)
 stool(.62, -1.2, .5)
+
+# --- Праздник на стене: окно или флаг Казахстана, гирлянда или вымпелы, золотая цифра на комоде
+def window(name):
+    w, h, z = 1.24, .72, 1.03
+    box(cx+.05, -.03, z-.05, w+.1, .06, h+.1, 'white', .01); sheet(0, 0, pic(name, .95), lambda u, v: (cx+.05-w/2+u*w, -.064, z+v*h), 2, 2)
+    for x in (-w/2, w/2): box(cx+.05+x, -.075, z-.05, .05, .07, h+.1, 'white', .008)
+    box(cx+.05, -.075, z+h, w+.05, .07, .05, 'white', .008); box(cx+.05, -.07, z, .025, .04, h, 'white', .004); box(cx+.05, -.09, z-.06, w+.2, .15, .035, 'white', .008)
+def flag(): 
+    w, h, z = 1.3, .65, 1.08; x0 = cx+.03-w/2
+    cyl((x0-.05, -.07, z+h+.02), (x0+w+.05, -.07, z+h+.02), .014, .014, 'gold'); ball(x0-.06, -.07, z+h+.02, .026, 'gold'); ball(x0+w+.06, -.07, z+h+.02, .026, 'gold')
+    sheet(0, 0, pic('flag', rough=.6), lambda u, v: (x0+u*w, -.07-.016*math.sin(u*17+v*1.2)*(1.15-v), z+v*h+.006*math.sin(u*17)*(1-v)), 120, 24)
+def number(t, x, m='gold', size=.4):
+    cu = bpy.data.curves.new('n', 'FONT'); cu.body = t; cu.font = bpy.data.fonts.load(os.path.abspath(FONT), check_existing=True); cu.size = size; cu.extrude = .035; cu.bevel_depth = .006; cu.align_x = 'CENTER'
+    o = bpy.data.objects.new('n', cu); sc.collection.objects.link(o); o.rotation_euler = (math.pi/2, 0, 0); o.location = (x, cy-.06, top+.008); cu.materials.append(M[m])
+def swag(a, b, sag, n, item, m='cream'):  # верёвка с украшениями
+    P = lambda t: Vector((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t-sag*4*t*(1-t)))
+    for i in range(30): cyl(P(i/30), P((i+1)/30), .005, .005, m, 0, 6)
+    for i in range(n): item(P((i+.5)/n), i)
+def pennant(cols):
+    def f(p, i):
+        w, h = .075, .17; o = put_flat([(-w, 0), (w, 0), (0, -h)], p, cols[i % len(cols)])
+    return f
+def put_flat(pts, p, m):
+    n = len(pts); me = bpy.data.meshes.new('p'); me.from_pydata([(a, 0, b) for a, b in pts], [], [tuple(range(n))]); o = bpy.data.objects.new('p', me); sc.collection.objects.link(o); o.location = (p.x, p.y-.006, p.z); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .006; return fin(o, m)
+A, B, SAG = (.98, -.05, 1.93), (3.7, -.05, 1.96), .1
+def balloon(x, y, z, r, m, base):
+    o = ball(x, y, z, r, m, (1, 1, 1.18)); cyl((x, y, z-r*1.3), (x, y, z-r*1.16), r*.16, r*.03, m, 0, 16); cyl(base, (x, y, z-r*1.28), .003, .003, 'cream', 0, 6)
+def candle(x, y, h):
+    box(x, y, 0, .15, .15, .02, 'glass', .004); box(x, y, h+.13, .15, .15, .02, 'glass', .004); cyl((x, y, h+.15), (x, y, h+.2), .05, .015, 'glass', 0, 16)
+    for a in (-1, 1):
+        for b in (-1, 1): box(x+a*.066, y+b*.066, .02, .012, .012, h+.11, 'glass', 0)
+    cyl((x, y, .02), (x, y, h), .04, .04, 'wax'); ball(x, y, h+.035, .014, 'flame', (1, 1, 2)); d = bpy.data.lights.new('c', 'POINT'); d.energy = 2.2; d.color = rgb('#ffb45a')[:3]; d.shadow_soft_size = .05; o = bpy.data.objects.new('c', d); sc.collection.objects.link(o); o.location = (x, y-.02, h+.09)
+
 
 # --- Растение или праздничные предметы справа
 px, py = 3.27, -.42
@@ -160,14 +205,55 @@ if HOL == 'newyear':
             a = -math.pi/2+(i-6)*.3; rr = r*.6; ball(px+rr*math.cos(a), py+rr*math.sin(a), z+h*.42, .011, 'globe')
     star(px, 1.8, .13, 'gold', py+.025)
     gift(2.98, -1.0, .27, .25, 'red', 'cream', .3); gift(3.28, -1.15, .22, .17, 'cream', 'red', -.35); gift(2.76, -1.25, .17, .13, 'gold', 'red', .1)
-else: plant()
-if HOL == 'nauryz': flowers(cx+.62, cy, top, 'tulip', 13, .44)
-if HOL == 'may9': flowers(cx+.62, cy, top, 'carn', 13, .44)
-if HOL in ('may7', 'may9'): star(cx, 1.52, .33, 'gold')
-if HOL in ('republic', 'independence'):
-    R = .2; cyl((cx, 0, 1.55), (cx, -.05, 1.55), R, R, 'sun', .01, 80)
-    for i in range(24):
-        a = i*math.pi/12; p = lambda r, da: (r*math.cos(a+da), r*math.sin(a+da)); flat([p(R+.035, -.06), p(R+.1, -.075), p(R+.2, 0), p(R+.1, .075), p(R+.035, .06)], cx, 0, 1.55, .035, 'sun', .004)
+elif HOL in ('base', 'may7', 'independence'): plant()
+if HOL == 'newyear':
+    window('newyear'); swag(A, B, SAG, 26, lambda p, i: (ball(p.x, p.y-.01, p.z-.03, .021, ['bulb', 'red', 'bulb', 'gold'][i % 4], (1, 1, 1.35))), 'fir')
+    for x, h, m in ((cx-.12, .34, 'fir'), (cx+.1, .24, 'fir')):  # ёлочки на комоде
+        for k in range(3): cyl((x, cy, top+.02+k*h*.26), (x, cy, top+h*.55+k*h*.26), h*(.3-k*.07), 0, m, 0, 24)
+        ball(x, cy, top+h*1.1, .02, 'gold')
+if HOL == 'nauryz':
+    window('nauryz'); swag(A, B, SAG, 17, pennant(['red', 'yellow', 'white', 'leaf2'])); flowers(cx+.62, cy, top, 'tulip', 13, .44)
+    # Цветущий абрикос
+    lathe(px, py, 0, [(0, 0), (.13, 0), (.18, .26), (.185, .3), (.165, .3), (.16, .26), (0, .26)], 'white')
+    for i in range(9):
+        a = i*2.4; r0 = .07+.3*(i % 5)/4; q = [Vector((px, py, .24)), Vector((px+.05*math.cos(a), py+.05*math.sin(a), .75)), Vector((px+r0*.75*math.cos(a), py+r0*.5*math.sin(a), 1.05+.06*(i % 3))), Vector((px+r0*math.cos(a), py+r0*.7*math.sin(a), 1.35+.12*(i % 4)))]
+        for k in range(3): cyl(q[k], q[k+1], .02-.005*k, .015-.005*k, 'bark', 0, 10)
+        for k in range(26):
+            t = random.random(); u = q[1+(k % 2)].lerp(q[2+(k % 2)], t); ball(u.x+random.uniform(-.06, .06), u.y+random.uniform(-.06, .06), u.z+random.uniform(-.05, .06), random.uniform(.02, .036), ['pink', 'pink2', 'pink'][k % 3])
+    # Дастархан: низкий стол, баурсаки, пиалы, чайник
+    tx, ty = 2.42, -1.36; cyl((tx, ty, .2), (tx, ty, .235), .42, .42, 'oak', .008, 64)
+    for a in (.7, 2.4, 3.9, 5.5): cyl((tx+.28*math.cos(a), ty+.28*math.sin(a), 0), (tx+.24*math.cos(a), ty+.24*math.sin(a), .2), .02, .026, 'oakv')
+    lathe(tx, ty, .235, [(0, 0), (.07, 0), (.17, .035), (.18, .05), (.165, .045), (0, .02)], 'white')
+    for i in range(22): a = i*2.4; q = .13*(1-i/22)**.5; ball(tx+q*math.cos(a), ty+q*math.sin(a), .275+.09*(i/22), .034, 'dough', (1, 1, .85))
+    for dx, dy in ((-.28, -.08), (.27, -.12), (-.12, -.27)): lathe(tx+dx, ty+dy, .235, [(0, 0), (.025, 0), (.03, .012), (.055, .05), (.05, .048), (0, .035)], 'blue')
+    lathe(tx+.2, ty+.16, .235, [(0, 0), (.06, 0), (.085, .05), (.075, .1), (.04, .13), (.045, .14), (.012, .155), (.016, .175), (0, .18)], 'blue')
+if HOL == 'may7':
+    flag(); swag(A, B, SAG, 17, pennant(['leaf', 'gold', 'sky'])); number('7', cx+.12); star(cx+.5, top+.17, .15, 'gold', cy)
+    gift(2.86, -1.02, .27, .24, 'leaf', 'gold', .3); gift(2.52, -1.2, .19, .15, 'sky', 'gold', -.2)
+    for a in range(-1, 2, 2):  # лавровые ветви
+        for i in range(7): t = .35+i*.33; leaf(cx+.5+a*.22*math.sin(t), cy-.03, top+.18-.18*math.cos(t), 0 if a > 0 else math.pi, .3+t*.75, .11, .05, 'gold')
+if HOL == 'may9':
+    window('may9'); swag(A, B, SAG, 17, lambda p, i: star(p.x, p.z-.06, .06, ['gold', 'cream', 'gold'][i % 3], p.y, .012)); number('9', cx+.12); star(cx+.5, top+.17, .16, 'gold', cy)
+    lathe(px, py, 0, [(0, 0), (.1, 0), (.15, .12), (.12, .4), (.08, .52), (.1, .56), (.08, .555), (0, .45)], 'white')
+    for i in range(21):
+        a = i*2.4; r0 = .05+.27*(i/21)**.5; q = (px+r0*math.cos(a), py+r0*math.sin(a)*.8, 1.12-.5*r0+.07*(i % 3)); cyl((px+.04*math.cos(a), py+.04*math.sin(a), .45), q, .007, .007, 'leaf2', 0, 8)
+        for j in range(16): b = j*2.4; w0 = .012*j**.5; ball(q[0]+w0*math.cos(b), q[1]+w0*math.sin(b), q[2]+.03-.006*(j % 4), .02, 'red', (1, 1, .7))
+        cyl((q[0], q[1], q[2]-.035), (q[0], q[1], q[2]+.012), .012, .028, 'leaf', 0, 12)
+        if i % 3 == 0: leaf(px, py, .5, a+.6, 1.15, .42, .05, 'leaf')
+    candle(2.66, -1.42, .16); candle(2.9, -1.2, .24); candle(2.4, -1.36, .1)
+if HOL == 'republic':
+    flag(); swag(A, B, SAG, 17, pennant(['sky', 'sun', 'white'])); number('25', cx+.02)
+    K = (3.2, -.5, .16); gift(3.2, -.5, .3, .16, 'white', 'sun', .2)
+    for x, y, z, q, m in ((3.02, -.5, 1.42, .16, 'sky'), (3.38, -.45, 1.5, .16, 'sun'), (3.2, -.35, 1.75, .165, 'white'), (3.14, -.62, 1.14, .15, 'sun'), (3.44, -.58, 1.17, .15, 'sky')): balloon(x, y, z, q, m, K)
+    gift(2.84, -1.08, .24, .22, 'sky', 'sun', .3); gift(2.52, -1.24, .18, .13, 'sun', 'white', -.2)
+if HOL == 'independence':
+    window('independence'); swag(A, B, SAG, 17, pennant(['sky', 'sun', 'white'])); number('16', cx+.02)
+    lathe(cx+.62, cy, top, [(0, 0), (.07, 0), (.075, .015), (.015, .03), (0, .03)], 'gold'); cyl((cx+.62, cy, top+.02), (cx+.62, cy, top+.46), .007, .007, 'gold'); ball(cx+.62, cy, top+.465, .014, 'gold')
+    sheet(0, 0, pic('flag', rough=.6), lambda u, v: (cx+.627+u*.4, cy-.03*math.sin(u*7)*u-.01, top+.24+v*.2-.03*u), 60, 12)
+    # Войлочная юрта
+    yx, yy = 2.55, -1.42; cyl((yx, yy, 0), (yx, yy, .2), .27, .27, 'white', .008, 64); lathe(yx, yy, .19, [(.29, 0), (.285, .02), (.2, .13), (.08, .19), (.075, .2), (0, .215)], 'cream', 64); cyl((yx, yy, .17), (yx, yy, .2), .278, .278, 'red', 0, 64); cyl((yx, yy, .385), (yx, yy, .4), .08, .07, 'red', 0, 32)
+    box(yx, yy-.268, 0, .13, .02, .15, 'coral', .004); box(yx, yy-.28, .01, .1, .01, .13, 'gold', .002)
+    for i in range(9): a = -math.pi/2+(i-4)*.36; cyl((yx+.288*math.cos(a), yy+.288*math.sin(a), .19), (yx+.085*math.cos(a), yy+.085*math.sin(a), .385), .006, .006, 'gold', 0, 8)
 
 # --- Свет
 def area(loc, aim, size, power, col='#ffffff'):

@@ -2,10 +2,9 @@
 import { L, html, raw, $, $$, lang, setLang, store, toast, chime, unlockSound, href, money } from './ui.js';
 import { icon } from './icons.js';
 import { api, fn, session, setSession, isStaff, demo } from './api.js';
-import { S, acts, forms, go, render, run, setRenderer, loadCatalog, cart, cmp } from './state.js';
+import { S, acts, forms, go, render, run, setRenderer, loadCatalog, applyTheme, cart, cmp } from './state.js';
 import { pages, miss, shop, query, regPoll } from './shop.js';
 import { guestPoll } from './chat.js';
-import { garland } from './holidays.js';
 
 let cab = null; const loadCab = async () => cab ||= await import('./cabinet.js');
 const route = () => { const [a = '', b, c] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent); return [a || 'home', b, c]; };
@@ -18,8 +17,6 @@ const more = page => [...(isStaff() ? [] : [['#/chat', 'chat', L('Чат с пр
 function shell(page, sub) {
   document.title = (shop().name || 'Rise') + ' — ' + L('мебель', 'жиһаз'); const st = isStaff();
   $('#top').innerHTML = html`<div class="in bar"><button class="ib side-btn" data-a="side" aria-label="${L('Меню', 'Мәзір')}">${icon('menu')}</button><a class="logo" href="#/">${/^rise$/i.test((shop().name || 'Rise').trim()) ? html`<img src="icons/logo-head.webp" width="75" height="48" alt="Rise">` : shop().name}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти мебель', 'Жиһаз іздеу')}" aria-label="${L('Найти мебель', 'Жиһаз іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${demo ? html`<p class="demo">${L('Демо-режим. Данные хранятся только на этом устройстве.', 'Демо режим. Деректер тек осы құрылғыда сақталады.')}</p>` : ''}${S.offline ? html`<p class="demo">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
-  $('#garland').innerHTML = garland(S.holiday) + '';
-  document.body.classList.toggle('lit', !!$('#garland').firstChild);
   // Нижнее меню покупателя: страницы магазина. У продавца и разработчика: вкладки кабинета и профиль.
   const work = [['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product'], ['#/cab/chats', 'chat', L('Чаты', 'Чаттар'), sub === 'chats' || sub === 'bot', S.badges.chats]];
   $('#nav').innerHTML = html`<div class="pages">${st ? [...work, PAGES(page).at(-1)].map(x => item(x)) : menu(page)}</div>`.s;
@@ -31,6 +28,8 @@ function shell(page, sub) {
 let turn = 0, last = '';
 setRenderer(async keep => {
   const me = ++turn, [page, a, b] = route(), main = $('#main'), y = scrollY; if (last !== location.hash) { S.limit = 24; $$('dialog').forEach(d => d.close()); }
+  // Несохранённое оформление остаётся только на вкладке «Оформление».
+  if (S.draft && !(page === 'cab' && a === 'design')) { S.draft = false; applyTheme(S.settings.theme); }
   if (isStaff()) await loadCab(); shell(page, page === 'cab' ? a : ''); let v;
   try {
     if (page === 'cab') { if (!isStaff()) return go('#/login'); const w = cab.cabinet(a || 'orders', b); if (!keep) main.setAttribute('aria-busy', 'true'); v = await w; }
