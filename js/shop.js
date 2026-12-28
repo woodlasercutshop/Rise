@@ -47,7 +47,8 @@ pages.home = () => {
   ${row(L('К празднику', 'Мерекеге'), '#/holiday', hol.slice(0, 12))}
   <section class="sec"><div class="sec-h"><h2>${L('Все категории', 'Барлық санаттар')}</h2></div><div class="cats">${top.map(c => html`<a href="#/catalog?c=${c.id}">${icon(c.icon)}<span>${F2(c)}</span></a>`)}</div></section>
   ${row(L('Вы смотрели', 'Сіз қарағансыз'), '', seen.all().map(i => S.byId[i]).filter(Boolean))}
-  <section class="sec"><div class="sec-h"><h2>${L('Каталог мебели', 'Жиһаз каталогы')}</h2><a href="#/catalog">${L('Смотреть все', 'Барлығын көру')}</a></div>${grid(S.products.slice(0, 12))}</section>
+  <section class="sec"><div class="sec-h"><h2>${L('Каталог мебели', 'Жиһаз каталогы')}</h2><a href="#/catalog">${L('Смотреть все', 'Барлығын көру')}</a></div>${grid(S.products.slice(0, S.homeLimit || 12))}
+  ${S.products.length > (S.homeLimit || 12) ? html`<button class="b wide more" data-a="homeMore">${L('Еще смотреть', 'Тағы көру')}</button>` : ''}</section>
   ${S.reviews.length ? html`<section class="sec"><div class="sec-h"><h2>${L('Отзывы покупателей', 'Сатып алушылар пікірі')}</h2><a href="#/holiday">${L('Смотреть все', 'Барлығын көру')}</a></div><div class="reviews">${S.reviews.slice(0, 3).map(review)}</div></section>` : ''}</div>${foot()}`;
 };
 export const F2 = c => c[lang] || c.ru;
@@ -81,8 +82,10 @@ pages.catalog = () => {
   <label class="sort"><span class="vh">${L('Порядок', 'Реті')}</span><select name="sort" data-c="sort">${[['', L('По порядку', 'Реті бойынша')], ['up', L('Сначала дешёвые', 'Алдымен арзан')], ['down', L('Сначала дорогие', 'Алдымен қымбат')], ['rate', L('По рейтингу', 'Рейтинг бойынша')], ['fresh', L('Сначала новые', 'Алдымен жаңа')]].map(([v, t]) => html`<option value="${v}" ${raw((q.get('sort') || '') === v ? 'selected' : '')}>${t}</option>`)}</select></label></form>
   <p class="sub">${L('Товаров: {n}', 'Тауарлар: {n}', { n: a.length })}</p>
   ${a.length ? grid(shown) : html`<div class="empty">${icon('search')}<p>${c && !S.products.some(p => inCat(p, c.id)) ? L('В этом разделе пока нет товаров.', 'Бұл бөлімде әзірге тауар жоқ.') : L('Товары не найдены. Измените условия поиска.', 'Тауар табылмады. Іздеу шартын өзгертіңіз.')}</p><a class="b" href="#/custom">${L('Заказать мебель', 'Жиһазға тапсырыс беру')}</a></div>`}
-  ${a.length > shown.length ? html`<button class="b ghost wide" data-a="more">${L('Показать ещё', 'Тағы көрсету')}</button>` : ''}</div>`;
+  ${a.length > shown.length ? html`<button class="b ghost wide more" data-a="more">${L('Показать ещё', 'Тағы көрсету')}</button>` : ''}</div>`;
 };
+// Кнопка на главной странице добавляет 12 товаров на той же странице.
+acts.homeMore = () => { S.homeLimit = (S.homeLimit || 12) + 12; render(true); };
 acts.more = () => { S.limit = (S.limit || 24) + 24; render(true); };
 forms.filter = d => { const q = query(), n = new URLSearchParams(); for (const k of ['c', 'q']) if (q.get(k)) n.set(k, q.get(k)); for (const k of ['color', 'min', 'max', 'sale', 'stock', 'sort']) if (d[k]) n.set(k, ['min', 'max'].includes(k) ? d[k].replace(/\D/g, '') : d[k]); go('#/catalog?' + n); };
 acts.category = el => { const n = query(); el.value ? n.set('c', el.value) : n.delete('c'); S.limit = 0; go('#/catalog?' + n); };
