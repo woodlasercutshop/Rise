@@ -1,9 +1,10 @@
 // Service Worker: работа без интернета и уведомления при закрытом приложении.
-const V = 'rise-28';
+const V = 'rise-29';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/ui.js', 'js/api.js', 'js/state.js', 'js/shop.js', 'js/chat.js', 'js/icons.js', 'js/holidays.js', 'js/docs.js', 'icons/logo.webp', 'images/bg/logo-gradient.svg', 'icons/logo-head.webp', 'icons/rise-192.png', 'fonts/GolosText-cyrillic.woff2', 'fonts/GolosText-cyrillic-ext.woff2', 'fonts/Montserrat-cyrillic.woff2', 'fonts/Montserrat-cyrillic-ext.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(x => new Request(x, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
+// На этом же сайте работают другие приложения. Удаляем только старый кэш Rise.
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  const old = (await caches.keys()).filter(x => x !== V); await Promise.all(old.map(x => caches.delete(x))); await self.clients.claim();
+  const old = (await caches.keys()).filter(x => x.startsWith('rise-') && x !== V); await Promise.all(old.map(x => caches.delete(x))); await self.clients.claim();
   if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) fresh(c);
 })()));
 // Новая версия: открытая страница обновляет себя сама. Страница со старым кодом не отвечает, её обновляет Service Worker.
