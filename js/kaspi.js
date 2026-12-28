@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { api, feedUrl } from './api.js';
 import { acts, forms, render, run } from './state.js';
 import { query } from './shop.js';
+import { readKaspi, syncGoods } from './kaspi-goods.js';
 
 let K = { items: [], settings: {} };
 const num = s => String(s ?? '').replace(/\D/g, '');
@@ -32,12 +33,10 @@ export function parseKaspi(sheets) {
 acts.kImport = async el => {
   const [f] = await pick(false, '.xlsx'); if (!f) return;
   await run(el, async () => {
-    const { readXlsx } = await import('./xlsx.js'); let sheets = {}; try { sheets = await readXlsx(f); } catch { /* файл не читается: ниже покажем ошибку */ }
-    const { items, errors } = parseKaspi(sheets);
-    if (errors.length) return toast(errors.slice(0, 3).join(' '), true);
+    const items = await readKaspi(f); if (!items) return;
     const now = new Set(items.map(i => i.sku)), gone = K.items.filter(k => !now.has(k.sku)).length;
     if (!await ask(L('Файл Kaspi', 'Kaspi файлы'), L('Товаров в файле: {n}. Из списка Rise исчезнут: {g}. Цены и остатки станут как в файле. Kaspi снимает с продажи товары, которых нет в прайс-листе.', 'Файлдағы тауар: {n}. Rise тізімінен жойылады: {g}. Бағалар мен қалдықтар файлдағыдай болады. Kaspi прайс-парақта жоқ тауарларды сатылымнан алады.', { n: items.length, g: gone }), L('Загрузить', 'Жүктеу'))) return;
-    await api('kaspi_import', { items }); render(true); toast(L('Файл загружен', 'Файл жүктелді'));
+    await api('kaspi_import', { items }); render(true); toast(L('Файл загружен', 'Файл жүктелді')); await syncGoods(items);
   });
 };
 

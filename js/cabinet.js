@@ -7,6 +7,7 @@ import { HOLIDAYS, current, heroArt, holidayDates } from './holidays.js';
 import { DOCS } from './docs.js';
 import { chatList, chatThread } from './chat.js';
 import { kaspiView } from './kaspi.js';
+import { goodsButton } from './kaspi-goods.js';
 import { STATUS, STAGE, orderLines, review, pushBox, passBox, query, F2, shop } from './shop.js';
 
 let A = null;
@@ -54,7 +55,7 @@ acts.stage = el => run(el, async () => { await api('order_stage', { id: el.datas
 // ---------- Товары ----------
 const catOpts = (sel, all) => A.categories.filter(c => !c.parent).map(c => html`<option value="${c.id}" ${raw(c.id === sel ? 'selected' : '')}>${F2(c)}</option>${A.categories.filter(x => x.parent === c.id).map(x => html`<option value="${x.id}" ${raw(x.id === sel ? 'selected' : '')}>— ${F2(x)}</option>`)}`);
 V.products = async () => { await admin(true); const q = (query().get('q') || '').toLowerCase(), t = query().get('t') || 'all', f = { all: () => true, low: p => p.stock !== null && p.stock <= 2, unset: p => p.stock === null, holiday: p => p.holiday, off: p => !p.active }, a = A.products.filter(p => f[t](p) && (!q || (p.title_ru + p.title_kk + p.sku).toLowerCase().includes(q)));
-  return html`<div class="sec-h"><h1>${L('Товары', 'Тауарлар')}</h1><a class="b" href="#/cab/product/new">${icon('plus')}${L('Добавить товар', 'Тауар қосу')}</a></div><form data-f="psearch" class="join"><input type="search" name="q" value="${q}" placeholder="${L('Название или артикул', 'Атауы немесе артикул')}"><button class="b ghost">${L('Найти', 'Іздеу')}</button></form>
+  return html`<div class="sec-h"><h1>${L('Товары', 'Тауарлар')}</h1><div class="btns">${goodsButton()}<a class="b" href="#/cab/product/new">${icon('plus')}${L('Добавить товар', 'Тауар қосу')}</a></div></div><form data-f="psearch" class="join"><input type="search" name="q" value="${q}" placeholder="${L('Название или артикул', 'Атауы немесе артикул')}"><button class="b ghost">${L('Найти', 'Іздеу')}</button></form>
   ${tabs('products', t, [['all', L('Все', 'Барлығы')], ['low', L('Мало на складе', 'Қоймада аз')], ['unset', L('Без остатка', 'Қалдығы жоқ')], ['holiday', L('К празднику', 'Мерекеге')], ['off', L('Скрытые', 'Жасырын')]].map(([k, n]) => [k, n, A.products.filter(f[k]).length]))}
   <div class="plist">${a.map(p => html`<div class="prow ${p.active ? '' : 'dim'}"><a class="pic" href="#/cab/product/${p.id}">${src(p.photos[0]) ? html`<img src="${src(p.photos[0])}" alt="" loading="lazy">` : icon('image')}</a><div><a href="#/cab/product/${p.id}">${F(p, 'title')}</a><p class="sub">${F2(S.cats[p.category] || { ru: '' })}${p.rating ? `. ★ ${p.rating}` : ''}</p></div><b>${money(p.price)}</b><label class="inl">${L('Остаток', 'Қалдық')}<input data-c="qstock" data-id="${p.id}" inputmode="numeric" value="${p.stock}" placeholder="—"></label></div>`)}</div>${a.length ? '' : none('box', L('Товаров нет.', 'Тауар жоқ.'))}`; };
 forms.psearch = d => go('#/cab/products?q=' + encodeURIComponent(d.q));
