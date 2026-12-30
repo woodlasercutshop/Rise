@@ -1,17 +1,19 @@
-// Домашний сервер магазинов WoodLasercut Qazaqstan, Rise и «Жасмин».
+// Домашний сервер одного магазина. Каждый магазин имеет свою программу, свою базу, свои фото и свой адрес.
+// Сборка src/build.mjs делает отдельный файл для каждого магазина: rise, woodlasercut, jasmin, bot (бот контроля сайтов).
 // Сервер отвечает на те же запросы, что и Supabase: /rest/v1, /auth/v1, /storage/v1, /functions/v1.
 // Поэтому код магазинов не меняется. База: PostgreSQL через файл-сокет. Фото: папка на диске.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { promisify } from 'node:util';
 import postgres from 'postgres';
-import { start as rise } from 'fn:rise'; import { start as wlc } from 'fn:wlc'; import { start as riseKaspi } from 'fn:rise-kaspi'; import { start as wlcKaspi } from 'fn:wlc-kaspi';
-import { start as jasminPush } from 'fn:jasmin-push'; import { start as jasminBarcode } from 'fn:jasmin-barcode'; import { start as siteBot } from 'fn:site-bot';
+import { parts } from 'app:parts';   // функции только этого магазина
 
-const E = process.env, FILES = E.SHOPS_FILES, WWW = E.SHOPS_WWW, SOCK = E.SHOPS_SOCK, BASE = E.SHOPS_BASE.replace(/\/+$/, ''), IN = 'http://home', TG = E.SHOPS_TELEGRAM || 'https://api.telegram.org';
-const DB = { host: E.SHOPS_PGHOST || '/var/run/postgresql', port: +E.SHOPS_PGPORT || 5432, database: 'shops', username: 'shops', onnotice: () => {}, prepare: false, connection: { statement_timeout: 20000, idle_in_transaction_session_timeout: 30000 } };
+const E = process.env, FILES = E.SHOP_FILES, WWW = E.SHOP_WWW, SOCK = E.SHOP_SOCK, BASE = E.SHOP_BASE.replace(/\/+$/, ''), IN = 'http://home', TG = E.SHOP_TELEGRAM || 'https://api.telegram.org';
+const DB = { host: E.SHOP_PGHOST || '/var/run/postgresql', port: +E.SHOP_PGPORT || 5432, database: E.SHOP_DB, username: E.SHOP_DB, onnotice: () => {}, prepare: false, connection: { statement_timeout: 20000, idle_in_transaction_session_timeout: 30000 } };
 const sql = postgres({ ...DB, max: 8, idle_timeout: 120 });
 const SERVICE = 'home-' + crypto.randomBytes(32).toString('hex');
 const log = (...a) => console.log(...a), br = promisify(zlib.brotliCompress), gz = promisify(zlib.gzip), sleep = ms => new Promise(r => setTimeout(r, ms));
 let JWT, LIVE = false;
+// Особенности магазинов. Имя APP задаёт сборка.
+const IS = { rise: APP === 'rise', wood: APP === 'woodlasercut', jasmin: APP === 'jasmin', bot: APP === 'bot' };
 
 // ---------- Ответы ----------
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, prefer, accept, range, x-client-info', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS', 'Access-Control-Max-Age': '86400' };
@@ -163,7 +165,7 @@ async function auth(req, url, w, ip) {
 }
 
 // ---------- /storage/v1: фото ----------
-const BUCKETS = { photos: { open: true, max: 5 << 20 }, media: { open: true, max: 6 << 20 }, 'wlc-media': { open: true, max: 6 << 20 }, private: { max: 6 << 20 }, 'wlc-private': { max: 6 << 20 } };
+const BUCKETS = { rise: { media: { open: true, max: 6 << 20 }, private: { max: 6 << 20 } }, woodlasercut: { 'wlc-media': { open: true, max: 6 << 20 }, 'wlc-private': { max: 6 << 20 } }, jasmin: { photos: { open: true, max: 5 << 20 } } }[APP] || {};
 const file = (b, n) => { if (!Object.hasOwn(BUCKETS, b) || !/^(?:[A-Za-z0-9_-]+\/){0,3}[A-Za-z0-9_-]+\.[a-z0-9]{2,5}$/.test(n)) throw new Bad(400, 'Invalid key', 'InvalidKey'); return path.join(FILES, b, n); };
 // Вид файла определяют первые байты, а не имя. Другие файлы сервер не принимает.
 const kind = b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? 'image/png' : b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : '';
@@ -204,7 +206,7 @@ async function near(input, init) {
 const FN = {}; globalThis.__home = near;
 function boot() {
   const env = { SUPABASE_URL: BASE, SUPABASE_SERVICE_ROLE_KEY: SERVICE, ANTHROPIC_API_KEY: E.ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN: E.TELEGRAM_BOT_TOKEN, TELEGRAM_API: IN + '/telegram' };
-  for (const [n, f] of Object.entries({ rise, wlc, 'rise-kaspi': riseKaspi, 'wlc-kaspi': wlcKaspi, 'jasmin-push': jasminPush, 'jasmin-barcode': jasminBarcode, 'site-bot': siteBot })) f({ env: { get: k => env[k] || undefined }, serve: h => { FN[n] = h; } }, near);
+  for (const [n, f] of Object.entries(parts)) f({ env: { get: k => env[k] || undefined }, serve: h => { FN[n] = h; } }, near);
 }
 async function functions(req, url) {
   const n = url.pathname.slice(14).split('/')[0]; if (!Object.hasOwn(FN, n)) throw new Bad(404, 'Requested function was not found', 'NOT_FOUND'); return FN[n](req);
@@ -214,7 +216,7 @@ async function functions(req, url) {
 // Telegram не отправляет сообщения на порт этого сервера. Поэтому сервер спрашивает Telegram.
 async function telegram(p, init) { return /\/setWebhook$/.test(p) ? reply({ ok: true, result: true }) : fetch(TG + p, init); }
 async function poll() {
-  const tk = E.TELEGRAM_BOT_TOKEN; if (!tk) return; const mark = crypto.createHmac('sha256', tk).update('webhook').digest('hex').slice(0, 40); let off = 0, clean = false;
+  const tk = E.TELEGRAM_BOT_TOKEN; if (!tk || !IS.bot) return; const mark = crypto.createHmac('sha256', tk).update('webhook').digest('hex').slice(0, 40); let off = 0, clean = false;
   const ask = (m, b, ms) => fetch(`${TG}/bot${tk}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(ms) }).then(r => r.json());
   for (;;) {
     if (!LIVE) { await sleep(5000); continue; }
@@ -239,10 +241,12 @@ async function clock() {
     if (min !== last) {
       last = min; await job('режим', async () => { LIVE = await kv('mode') === 'live'; }); queue();
       if (LIVE) {
-        if (d.getUTCMinutes() % 5 === 0) { await job('Rise', async () => { await sql`select rise.reminders()`; await post('rise', { action: 'flush' }); }); await job('WoodLasercut', async () => { await sql`select wlc.reminders()`; await post('wlc', { action: 'flush' }); }); }
+        const five = d.getUTCMinutes() % 5 === 0;
+        if (IS.rise && five) await job('напоминания', async () => { await sql`select rise.reminders()`; await post('rise', { action: 'flush' }); });
+        if (IS.wood && five) await job('напоминания', async () => { await sql`select wlc.reminders()`; await post('wlc', { action: 'flush' }); });
         // Каждый день в 09:00 по Алматы. Ноутбук был выключен: напоминание уходит после включения.
-        const day = d.toISOString().slice(0, 10); if (d.getUTCHours() >= 4) await job('долги', async () => { if (await kv('debts') !== day) { await kv('debts', day); await sql`select public.debt_reminders()`; } });
-        job('бот', async () => { const [k] = await sql`select value from bot.settings where key = 'tick_key'`; await post('site-bot', { action: 'tick' }, { 'x-bot-key': k?.value || '' }); });
+        const day = d.toISOString().slice(0, 10); if (IS.jasmin && d.getUTCHours() >= 4) await job('долги', async () => { if (await kv('debts') !== day) { await kv('debts', day); await sql`select public.debt_reminders()`; } });
+        if (IS.bot) job('бот', async () => { const [k] = await sql`select value from bot.settings where key = 'tick_key'`; await post('site-bot', { action: 'tick' }, { 'x-bot-key': k?.value || '' }); });
       }
       if (d.getUTCMinutes() === 17) await job('ключи входа', async () => { await sql`delete from auth.tokens where used_at < now() - interval '1 day' or created_at < now() - interval '180 days'`; });
     }
@@ -252,17 +256,14 @@ async function clock() {
 
 // ---------- Страницы ----------
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2', ico: 'image/x-icon', txt: 'text/plain; charset=utf-8' };
-const START = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Магазины</title><script src="Rise/js/protect.js"></script><style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;box-sizing:border-box;font:600 20px/1.3 system-ui,sans-serif;background:#f4f1ea;color:#222}a{display:block;min-width:260px;padding:22px 28px;border-radius:16px;text-align:center;text-decoration:none;color:#fff}a:focus-visible{outline:3px solid #222;outline-offset:3px}</style></head><body><a href="WoodLasercutQazaqstan/" style="background:#171310;color:#f0c75e">WoodLasercut Qazaqstan</a><a href="Rise/" style="background:#144a31">Rise</a><a href="Jasmin/" style="background:#c71f25">Жасмин</a></body></html>`;
 const PACK = new Map();
 async function pages(q, s, url) {
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/?'; }
   const out = (c, b, h = {}) => { s.writeHead(c, { 'X-Content-Type-Options': 'nosniff', ...h }); s.end(q.method === 'HEAD' ? undefined : b); };
   if (q.method !== 'GET' && q.method !== 'HEAD') return out(405, '');
-  if (p === '/') return out(200, START, { 'Content-Type': MIME.html, 'Cache-Control': 'no-cache' });
-  if (/^\/(Rise|WoodLasercutQazaqstan|Jasmin)$/.test(p)) return out(301, '', { Location: p + '/' });
   if (p.endsWith('/')) p += 'index.html';
   const none = () => out(404, 'Страница не найдена', { 'Content-Type': MIME.txt });
-  if (!/^\/(Rise|WoodLasercutQazaqstan|Jasmin)(\/[\w-]+)*\/[\w-][\w.-]*$/.test(p)) return none();
+  if (IS.bot || !/^(\/[\w-]+)*\/[\w-][\w.-]*$/.test(p)) return none();
   const type = MIME[p.split('.').pop()]; if (!type) return none();
   const f = WWW + p; let st; try { st = await fs.promises.stat(f); } catch { return none(); } if (!st.isFile()) return none();
   const tag = `"${st.ino.toString(36)}-${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, h = { 'Content-Type': type, ETag: tag, Vary: 'Accept-Encoding', 'Cache-Control': /^(image|font)/.test(type) ? 'public, max-age=604800' : 'no-cache' };
@@ -283,7 +284,7 @@ async function route(req, ip) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     w = p.startsWith('/auth/v1/token') || p === '/auth/v1/signup' || p.startsWith('/storage/v1/object/public/') ? ANON : who(req.headers);
     if (p.startsWith('/rest/v1/')) return await rest(req, url, w);
-    if (p.startsWith('/auth/v1/')) return await auth(req, url, w, ip);
+    if (IS.jasmin && p.startsWith('/auth/v1/')) return await auth(req, url, w, ip);
     if (p.startsWith('/storage/v1/')) return await storage(req, url, w);
     throw new Bad(404, 'Not found');
   } catch (e) { return e instanceof SyntaxError || e instanceof URIError ? reply({ message: 'Invalid request' }, 400) : fail(e, w); }
@@ -291,7 +292,9 @@ async function route(req, ip) {
 const MAX = 9 << 20;
 async function serve(q, s) {
   const url = new URL(q.url, IN), p = url.pathname;
-  if (p === '/health') { try { await sql`select 1 from rise.settings limit 1`; s.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return s.end('{"ok":true}'); } catch (e) { console.error('База:', e.message); s.writeHead(503); return s.end('{"ok":false}'); } }
+  if (p === '/health') { try { await sql`select 1 from home.kv limit 1`; s.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return s.end('{"ok":true}'); } catch (e) { console.error('База:', e.message); s.writeHead(503); return s.end('{"ok":false}'); } }
+  // До переключения магазин виден только в сети Tailscale владельца. Адрес порта общий, поэтому это проверяет сам магазин.
+  if (!LIVE && q.headers['tailscale-funnel-request']) { s.writeHead(503, { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return s.end('Магазин ещё не открыт.'); }
   if (!/^\/(rest|auth|storage|functions)\/v1\//.test(p)) return pages(q, s, url);
   const ip = String(q.headers['x-forwarded-for'] || '').split(',').pop().trim() || 'local', h = new Headers();
   if (busy('all:' + ip, 900, 60000)) { s.writeHead(429, { ...CORS, 'Retry-After': '60' }); return s.end('{"message":"Too many requests"}'); }
@@ -310,7 +313,7 @@ await catalog(); boot(); LIVE = await kv('mode') === 'live';
 await sql.listen('home_net', () => queue());
 fs.rmSync(SOCK, { force: true });
 const srv = http.createServer((q, s) => serve(q, s).catch(e => { console.error('Запрос:', e.message); if (!s.headersSent) s.writeHead(500, { ...CORS, 'Content-Type': 'application/json' }); s.end('{"message":"Server error"}'); }));
-srv.requestTimeout = 90000; srv.headersTimeout = 15000; srv.keepAliveTimeout = 65000; srv.listen(SOCK, () => { fs.chmodSync(SOCK, 0o600); log(`Сервер готов. Режим: ${LIVE ? 'рабочий' : 'проверка'}.`); });
+srv.requestTimeout = 90000; srv.headersTimeout = 15000; srv.keepAliveTimeout = 65000; srv.listen(SOCK, () => { fs.chmodSync(SOCK, 0o600); log(`Сервер ${APP} готов. Режим: ${LIVE ? 'рабочий' : 'проверка'}.`); });
 clock(); poll();
 const stop = () => { srv.close(); srv.closeIdleConnections(); setTimeout(() => process.exit(0), 4000).unref(); sql.end({ timeout: 3 }).finally(() => process.exit(0)); }; process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => console.error('Ошибка:', e?.message || e));
