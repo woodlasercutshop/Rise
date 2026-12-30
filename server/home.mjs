@@ -5346,7 +5346,7 @@ var require_lib2 = __commonJS({
   }
 });
 
-// ../../home/user/rise/server/src/home.mjs
+// server/src/home.mjs
 var import_pg = __toESM(require_lib2(), 1);
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -5368,6 +5368,7 @@ var DB = { host: E.RISE_PGHOST || "/var/run/postgresql", port: +E.RISE_PGPORT ||
 var db = new import_pg.default.Pool({ ...DB, max: 8, statement_timeout: 2e4, connectionTimeoutMillis: 1e4 });
 db.on("error", (e) => console.error("База:", e.message));
 var LIVE = /^\s*api:\s*'https:/m.test(readFileSync(join(SRV, "config.js"), "utf8"));
+var BOT = Buffer.from("91b1e3db89bad00ebcd48354bb4c130d7d6191a00c49456cabf3d77a0c6d98a6", "hex");
 async function migrate() {
   const text2 = await readFile(join(SRV, "schema.sql"), "utf8"), hash = createHash("sha256").update(text2).digest("hex"), c = new import_pg.default.Client(DB);
   await c.connect();
@@ -5729,6 +5730,12 @@ async function route(req, res) {
     return json(req, res, (await db.query("select public.api($1, $2, $3::jsonb) r", [String(q.a ?? ""), q.t == null ? null : String(q.t), JSON.stringify(q.p ?? {})])).rows[0].r);
   }
   if (path === "fn" && req.method === "POST") return fn(req, res);
+  if (path === "bot" && req.method === "POST") {
+    if (limit("bot" + ip, 30, 6e4)) return json(req, res, { error: "too_many" }, 429);
+    const q = await body(req);
+    if (!timingSafeEqual(createHash("sha256").update(String(q.p_key ?? "")).digest(), BOT)) return json(req, res, { error: "denied" }, 403);
+    return json(req, res, (await db.query("select public.bot_feed() r")).rows[0].r);
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return text(req, res, 405, "method");
   if (path === "health") {
     const r = (await db.query("select (select count(*)::int from rise.products) products, (select value from home.kv where key = 'moved') moved")).rows[0];

@@ -19,6 +19,9 @@ db.on("error", (e) => console.error("База:", e.message));
 // Напоминания работают только после переключения сайта: файл config.js ветки main содержит адрес api.
 const LIVE = /^\s*api:\s*'https:/m.test(readFileSync(join(SRV, "config.js"), "utf8"));
 
+// Бот контроля сайтов показывает ключ. Здесь записан только отпечаток SHA-256: из него ключ получить нельзя.
+const BOT = Buffer.from("91b1e3db89bad00ebcd48354bb4c130d7d6191a00c49456cabf3d77a0c6d98a6", "hex");
+
 // Устройство базы: файл выполняется один раз после каждого изменения, целиком или никак.
 async function migrate() {
   const text = await readFile(join(SRV, "schema.sql"), "utf8"), hash = createHash("sha256").update(text).digest("hex"), c = new pg.Client(DB);
@@ -306,6 +309,12 @@ async function route(req, res) {
     return json(req, res, (await db.query("select public.api($1, $2, $3::jsonb) r", [String(q.a ?? ""), q.t == null ? null : String(q.t), JSON.stringify(q.p ?? {})])).rows[0].r);
   }
   if (path === "fn" && req.method === "POST") return fn(req, res);
+  if (path === "bot" && req.method === "POST") {
+    if (limit("bot" + ip, 30, 60_000)) return json(req, res, { error: "too_many" }, 429);
+    const q = await body(req);
+    if (!timingSafeEqual(createHash("sha256").update(String(q.p_key ?? "")).digest(), BOT)) return json(req, res, { error: "denied" }, 403);
+    return json(req, res, (await db.query("select public.bot_feed() r")).rows[0].r);
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return text(req, res, 405, "method");
   if (path === "health") {
     const r = (await db.query("select (select count(*)::int from rise.products) products, (select value from home.kv where key = 'moved') moved")).rows[0];

@@ -1058,5 +1058,30 @@ revoke execute on function public.api(text, text, jsonb), public.svc(text, jsonb
 create or replace function public.tick() returns int language sql volatile security definer set search_path = public, extensions, pg_temp as $$ select rise.reminders() $$;
 revoke execute on function public.tick() from public;
 
+-- Бот контроля сайтов читает события магазина через эту функцию. Сервер проверяет ключ бота.
+create or replace function public.bot_feed() returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object(
+    'staff', (select coalesce(jsonb_agg(jsonb_build_object('phone', phone, 'role', role)), '[]') from rise.users where role in ('seller', 'developer') and not blocked),
+    'items', (select coalesce(jsonb_agg(z.j order by z.at), '[]') from (
+      select created_at at, jsonb_build_object('kind', case when kind = 'custom' then 'custom' else 'order' end, 'key', 'order:' || id, 'no', no::text, 'sum', total, 'at', created_at,
+          'text', case when kind = 'custom' then left(coalesce(custom->>'what', ''), 200) else (select left(string_agg((e->>'ru') || ' × ' || (e->>'qty'), ', '), 300) from jsonb_array_elements(items) e) end) j
+        from rise.orders where status = 'new' and created_at > now() - interval '7 days'
+      union all select created_at, jsonb_build_object('kind', 'pay', 'key', 'pay:' || id, 'no', no::text, 'sum', total, 'at', created_at)
+        from rise.orders where status = 'claimed' and created_at > now() - interval '30 days'
+      union all select created_at, jsonb_build_object('kind', 'code', 'key', 'code:' || id, 'no', no::text, 'at', created_at)
+        from rise.requests where status = 'new' and created_at > now() - interval '1 day'
+      union all select r.otp_until, jsonb_build_object('kind', 'code_late', 'key', 'late:' || r.id, 'no', r.no::text, 'at', r.otp_until)
+        from rise.requests r where r.status = 'approved' and r.otp_until < now() and r.otp_until > now() - interval '1 day'
+          and not exists (select 1 from rise.requests n where n.phone = r.phone and n.no > r.no)
+      union all select created_at, jsonb_build_object('kind', 'review', 'key', 'review:' || id, 'no', rating::text, 'at', created_at, 'text', left(text, 300))
+        from rise.reviews where status = 'new' and rating <= 2 and created_at > now() - interval '7 days'
+      union all select m.at, jsonb_build_object('kind', 'chat', 'key', 'chat:' || c.id || ':' || m.first, 'no', c.no::text, 'at', m.at, 'wait', c.wait, 'text', m.text)
+        from rise.chats c cross join lateral (
+          select min(x.id) first, min(x.created_at) at, right(string_agg(x.text, ' / ' order by x.id), 400) text from rise.messages x
+          where x.chat_id = c.id and x.author = 'client' and x.created_at > now() - interval '3 days' and x.created_at > coalesce(c.staff_at, '-infinity')
+            and x.id > coalesce((select max(s.id) from rise.messages s where s.chat_id = c.id and s.author = 'seller'), 0)) m
+        where m.first is not null) z)) $$;
+revoke execute on function public.bot_feed() from public;
+
 -- Продавец и разработчик. Пароль задаёт отдельная команда (смотрите инструкцию).
 insert into rise.users(phone, name, role) select * from (values ('77474331454', 'Продавец', 'seller'), ('77081241853', 'Разработчик', 'developer')) x where not exists (select 1 from rise.users);
