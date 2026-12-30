@@ -1,6 +1,5 @@
-// Настройки магазина Rise. Вставьте два значения из Supabase: Settings -> API Keys.
-// Пустые значения включают демо-режим. В демо-режиме данные хранятся только на вашем устройстве.
+// Адрес домашнего сервера Rise. Пустое значение включает демо-режим: данные хранятся только на вашем устройстве.
+// Не удаляйте строку api: по ней домашний сервер включает напоминания.
 window.RISE = {
-  url: 'https://diolhyjjjkvzlnxosvpb.supabase.co',   // Пример: 'https://abcd1234.supabase.co'
-  key: 'sb_publishable_H8IQTCIM6fjS68jElRstng_bqMXc_MR'    // Пример: 'sb_publishable_...'. Никогда не вставляйте сюда ключ sb_secret_.
+  api: 'https://admin-home-pc.tail1934ef.ts.net/Rise'
 };
